@@ -1,8 +1,8 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Bike, Clock, CreditCard, Lock, LockOpen, Minus, Receipt, Store, TrendingDown, TrendingUp, UtensilsCrossed, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Bike, Clock, CreditCard, Info, Lock, LockOpen, Minus, Receipt, Store, TrendingDown, TrendingUp, UtensilsCrossed, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BarrasLista, COR_OUTROS, CORES_SERIES, ColunasEmpilhadas, MapaCalor, Pizza, type Fatia } from '../../components/graficos';
-import { Botao, Campo, Carregando, Entrada, Selo, Titulo, cx, useAvisos } from '../../components/ui';
+import { Botao, Campo, Carregando, Entrada, Janela, Selo, Titulo, cx, useAvisos } from '../../components/ui';
 import { gestao, mensagemDe } from '../../lib/api';
 import { dataHora, hojeLocal, hora, limiteDoDia, plural, reais } from '../../lib/formato';
 import { useGestao } from './contexto';
@@ -91,6 +91,7 @@ export default function Dashboard() {
   const [dados, setDados] = useState<Painel | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [versao, setVersao] = useState(0); // remonta os gráficos (anima de novo) a cada período
+  const [infoTicket, setInfoTicket] = useState(false);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -202,15 +203,23 @@ export default function Dashboard() {
           </p>
 
           <div className="mb-6 grid gap-4 lg:grid-cols-5">
-            <section className="cartao p-4 sm:p-5 lg:col-span-2">
-              <h2 className="mb-4 flex items-center gap-2 font-bold">
+            <section className="cartao relative p-4 sm:p-5 lg:col-span-2">
+              <h2 className="mb-4 flex items-center gap-2 pr-10 font-bold">
                 <Receipt className="h-4 w-4 text-stone-500" /> Ticket médio
               </h2>
+              <button
+                type="button"
+                onClick={() => setInfoTicket(true)}
+                className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 sm:right-4 sm:top-4"
+                aria-label="Como o ticket médio é calculado"
+                title="Como é calculado"
+              >
+                <Info className="h-[18px] w-[18px]" />
+              </button>
               <div className="grid grid-cols-2 gap-3">
                 <Ticket rotulo="Por mesa" icone={<UtensilsCrossed className="h-4 w-4" />} valor={m!.ticketMesa} antes={a?.ticketMesa} dica={plural(m!.contas, 'conta fechada', 'contas fechadas')} />
                 <Ticket rotulo="Por entrega" icone={<Bike className="h-4 w-4" />} valor={m!.ticketEntrega} antes={a?.ticketEntrega} dica={plural(m!.entregas, 'entrega', 'entregas')} />
               </div>
-              <p className="mt-3 text-xs text-stone-500">Mesa: total da conta com serviço. Entrega: itens + taxa de entrega.</p>
             </section>
             <section className="cartao p-4 sm:p-5 lg:col-span-3">
               <h2 className="mb-4 flex items-center gap-2 font-bold">
@@ -224,6 +233,7 @@ export default function Dashboard() {
           </div>
 
           <Picos picos={dados.picos} />
+          {infoTicket && <JanelaCalculoTicket aoFechar={() => setInfoTicket(false)} />}
 
           <section className="cartao mb-6 p-4 sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -474,17 +484,57 @@ function Numero({ rotulo, valor, dica, atual, antes }: { rotulo: string; valor: 
 
 function Ticket({ rotulo, icone, valor, antes, dica }: { rotulo: string; icone: ReactNode; valor: number; antes?: number; dica: string }) {
   return (
-    <div className="rounded-xl bg-stone-50 p-3">
+    <div className="min-w-0 rounded-xl bg-stone-50 p-3">
       <p className="flex items-center gap-1.5 text-xs font-semibold text-stone-500">
         {icone}
         {rotulo}
       </p>
-      <p className="mt-1 text-2xl font-extrabold tracking-tight tabular-nums">{valor ? reais(valor) : '—'}</p>
+      <p className="mt-1 whitespace-nowrap text-xl font-extrabold tracking-tight tabular-nums 2xl:text-2xl">{valor ? reais(valor) : '—'}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <Variacao atual={valor} antes={antes} />
         <span className="text-xs text-stone-500">{dica}</span>
       </div>
     </div>
+  );
+}
+
+/** Só a conta, em forma de fração: o que é somado em cima, por quanto se divide embaixo. */
+function Fracao({ titulo, icone, cima, baixo }: { titulo: string; icone: ReactNode; cima: string; baixo: string }) {
+  return (
+    <div>
+      <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-stone-600">
+        {icone}
+        {titulo}
+      </p>
+      <div className="rounded-xl bg-stone-50 px-4 py-3">
+        <div className="text-center text-sm font-medium text-stone-800">
+          <p className="pb-2">{cima}</p>
+          <div className="h-0.5 rounded-full bg-stone-800" />
+          <p className="pt-2">{baixo}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JanelaCalculoTicket({ aoFechar }: { aoFechar: () => void }) {
+  return (
+    <Janela aberta aoFechar={aoFechar} titulo="Como é calculado o ticket médio" largura="max-w-md">
+      <div className="space-y-5">
+        <Fracao
+          titulo="Por mesa"
+          icone={<UtensilsCrossed className="h-4 w-4" />}
+          cima="Soma do total de cada conta fechada no período"
+          baixo="Número de contas fechadas"
+        />
+        <Fracao
+          titulo="Por entrega"
+          icone={<Bike className="h-4 w-4" />}
+          cima="Soma de (itens + taxa de entrega) das entregas concluídas no período"
+          baixo="Número de entregas concluídas"
+        />
+      </div>
+    </Janela>
   );
 }
 
