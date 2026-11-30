@@ -10,6 +10,8 @@ import {
   History,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Palette,
   QrCode,
   Settings,
@@ -45,6 +47,23 @@ export default function LayoutGestao() {
   const [estado, setEstado] = useState<EstadoGestao | null>(null);
   const [versaoCardapio, setVersaoCardapio] = useState(0);
   const [menuAberto, setMenuAberto] = useState(false);
+  // Barra lateral do computador recolhida (só ícones). Lembrada neste navegador.
+  const [recolhido, setRecolhido] = useState(() => {
+    try {
+      return localStorage.getItem('cardapio:menuRecolhido') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const alternarMenu = () =>
+    setRecolhido((r) => {
+      try {
+        localStorage.setItem('cardapio:menuRecolhido', r ? '0' : '1');
+      } catch {
+        /* sem armazenamento: vale só nesta visita */
+      }
+      return !r;
+    });
   const [som, setSom] = useState(somLigado());
   const navegar = useNavigate();
   const local = useLocation();
@@ -200,11 +219,17 @@ export default function LayoutGestao() {
     if (novo) tocar('pedido');
   };
 
-  const menu = (
+  // Texto que some/aparece com fade ao recolher/expandir (aparece só depois que a barra já abriu).
+  const sumir = (r: boolean) => cx('whitespace-nowrap transition-opacity duration-200', r ? 'pointer-events-none opacity-0' : 'opacity-100 delay-150');
+
+  const menu = (r: boolean) => (
     <nav className="flex flex-col gap-5">
       {grupos.map((g) => (
         <div key={g.titulo}>
-          <p className="mb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-stone-400">{g.titulo}</p>
+          <p className="relative mb-1 h-4 px-3 text-[11px] font-bold uppercase leading-4 tracking-wider text-stone-400">
+            <span className={sumir(r)}>{g.titulo}</span>
+            <span aria-hidden className={cx('absolute inset-x-3 top-1/2 h-px bg-stone-200 transition-opacity duration-200', r ? 'opacity-100 delay-150' : 'opacity-0')} />
+          </p>
           {g.itens.map((i) => {
             const bloqueadoItem = !liberado && !i.sempre;
             return (
@@ -212,26 +237,44 @@ export default function LayoutGestao() {
                 key={i.to}
                 to={bloqueadoItem ? 'restaurante#assinatura' : i.to}
                 onClick={() => setMenuAberto(false)}
+                title={r ? i.rotulo : undefined}
+                aria-label={r ? i.rotulo : undefined}
                 className={({ isActive }) =>
                   cx(
-                    'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
+                    'relative flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2 text-sm font-medium transition',
                     isActive && !bloqueadoItem ? 'bg-marca-clara text-marca-escura' : 'text-stone-600 hover:bg-stone-100',
                     bloqueadoItem && 'opacity-40',
                   )
                 }
               >
-                <i.icone className="h-[18px] w-[18px]" />
-                <span className="flex-1">{i.rotulo}</span>
+                <i.icone className="h-[18px] w-[18px] shrink-0" />
+                <span className={cx('flex-1', sumir(r))}>{i.rotulo}</span>
                 {!!i.badge && (
-                  <span className={cx('rounded-full px-1.5 text-xs font-bold', i.alerta ? 'bg-marca text-white' : 'bg-amber-100 text-amber-800')}>{i.badge}</span>
+                  <span className={cx('rounded-full px-1.5 text-xs font-bold', i.alerta ? 'bg-marca text-white' : 'bg-amber-100 text-amber-800', sumir(r))}>{i.badge}</span>
+                )}
+                {!!i.badge && (
+                  <span
+                    aria-hidden
+                    className={cx(
+                      'absolute left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-2 ring-white transition-opacity duration-200',
+                      i.alerta ? 'bg-marca' : 'bg-amber-400',
+                      r ? 'opacity-100 delay-150' : 'opacity-0',
+                    )}
+                  />
                 )}
               </NavLink>
             );
           })}
         </div>
       ))}
-      <button type="button" onClick={() => sair()} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-stone-600 hover:bg-red-50 hover:text-red-700">
-        <LogOut className="h-[18px] w-[18px]" /> Sair
+      <button
+        type="button"
+        onClick={() => sair()}
+        title={r ? 'Sair' : undefined}
+        aria-label="Sair"
+        className="flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2 text-sm font-medium text-stone-600 hover:bg-red-50 hover:text-red-700"
+      >
+        <LogOut className="h-[18px] w-[18px] shrink-0" /> <span className={sumir(r)}>Sair</span>
       </button>
     </nav>
   );
@@ -240,20 +283,45 @@ export default function LayoutGestao() {
 
   return (
     <Contexto.Provider value={ctx}>
-      <div className="min-h-dvh lg:pl-64 print:pl-0">
-        {/* Barra lateral (computador) */}
-        <aside className="nao-imprimir fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-stone-200 bg-white lg:flex">
-          <div className="border-b border-stone-100 px-5 py-4">
-            <Logo />
+      <div className={cx('min-h-dvh transition-[padding] duration-300 ease-in-out print:pl-0', recolhido ? 'lg:pl-[4.5rem]' : 'lg:pl-64')}>
+        {/* Barra lateral (computador): expandida ou recolhida só com os ícones */}
+        <aside
+          className={cx(
+            'nao-imprimir fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-stone-200 bg-white transition-[width] duration-300 ease-in-out lg:flex',
+            recolhido ? 'w-[4.5rem]' : 'w-64',
+          )}
+        >
+          <div className="flex items-center gap-2 border-b border-stone-100 px-5 py-4">
+            <img src="/favicon.svg" alt="" className="h-8 w-8 shrink-0" />
+            <span className={cx('text-lg font-extrabold tracking-tight text-stone-900', sumir(recolhido))}>
+              Cardápio<span className="text-marca"> Online</span>
+            </span>
           </div>
-          <Link to="restaurante" className="mx-3 mt-3 flex items-center gap-3 rounded-xl bg-stone-50 p-3 hover:bg-stone-100">
+          <Link
+            to="restaurante"
+            title={recolhido ? restaurante.nome : undefined}
+            className={cx('mx-3 mt-3 flex items-center gap-3 overflow-hidden rounded-xl transition-all duration-300 hover:bg-stone-100', recolhido ? 'bg-transparent p-1' : 'bg-stone-50 p-3')}
+          >
             <MarcaMini restaurante={restaurante} />
-            <div className="min-w-0">
+            <div className={cx('min-w-0', sumir(recolhido))}>
               <p className="truncate text-sm font-semibold">{restaurante.nome}</p>
               <p className="truncate text-xs text-stone-500">@{restaurante.usuario}</p>
             </div>
           </Link>
-          <div className="rolagem-fina flex-1 overflow-y-auto px-3 py-4">{menu}</div>
+          <div className="rolagem-fina flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">{menu(recolhido)}</div>
+          <div className="border-t border-stone-100 p-3">
+            <button
+              type="button"
+              onClick={alternarMenu}
+              title={recolhido ? 'Expandir menu' : undefined}
+              aria-label={recolhido ? 'Expandir menu' : 'Recolher menu'}
+              aria-expanded={!recolhido}
+              className="flex w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2 text-sm font-medium text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
+            >
+              {recolhido ? <PanelLeftOpen className="h-[18px] w-[18px] shrink-0" /> : <PanelLeftClose className="h-[18px] w-[18px] shrink-0" />}
+              <span className={sumir(recolhido)}>Recolher menu</span>
+            </button>
+          </div>
         </aside>
 
         {/* Topo (celular e computador) */}
@@ -303,7 +371,7 @@ export default function LayoutGestao() {
                   <X className="h-5 w-5" />
                 </BotaoIcone>
               </div>
-              <div className="flex-1 overflow-y-auto px-3 py-4">{menu}</div>
+              <div className="flex-1 overflow-y-auto px-3 py-4">{menu(false)}</div>
             </div>
           </div>
         )}
