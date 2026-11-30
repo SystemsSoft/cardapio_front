@@ -34,7 +34,7 @@ export default function Caixa() {
 
   return (
     <>
-      <Titulo titulo="Fechamentos de caixa" subtitulo="Cada vez que você clica em “Fechar caixa” na tela de Mesas, o período fica registrado aqui." />
+      <Titulo titulo="Fechamentos de caixa" subtitulo="Cada vez que você clica em “Fechar caixa” no Dashboard, o período fica registrado aqui." />
       <div className="cartao mb-5 flex flex-wrap items-end gap-3 p-4">
         <Campo rotulo="De">
           <Entrada type="date" value={de} onChange={(e) => setDe(e.target.value)} />

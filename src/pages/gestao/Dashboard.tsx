@@ -1,10 +1,11 @@
-import { ArrowRight, Bike, Store, TrendingDown, TrendingUp, UtensilsCrossed } from 'lucide-react';
+import { ArrowRight, Bike, Lock, LockOpen, Store, TrendingDown, TrendingUp, UtensilsCrossed, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { COR_OUTROS, CORES_SERIES, ColunasEmpilhadas, Pizza, type Fatia } from '../../components/graficos';
-import { Botao, Campo, Carregando, Entrada, Titulo, useAvisos } from '../../components/ui';
+import { Botao, Campo, Carregando, Entrada, Selo, Titulo, useAvisos } from '../../components/ui';
 import { gestao, mensagemDe } from '../../lib/api';
-import { hojeLocal, limiteDoDia, plural, reais } from '../../lib/formato';
+import { dataHora, hojeLocal, hora, limiteDoDia, plural, reais } from '../../lib/formato';
+import { useGestao } from './contexto';
 import type { Fechamento } from '../../lib/tipos';
 
 interface Vendido {
@@ -133,7 +134,8 @@ export default function Dashboard() {
 
   return (
     <>
-      <Titulo titulo="Dashboard" subtitulo="Fechamentos de caixa e os produtos que mais e menos vendem, no salão e no delivery." />
+      <Titulo titulo="Dashboard" subtitulo="Caixa, fechamentos e os produtos que mais e menos vendem, no salão e no delivery." />
+      <CartaoCaixa aoMudar={carregar} />
       <div className="cartao mb-5 flex flex-wrap items-end gap-3 p-4">
         <Campo rotulo="De">
           <Entrada type="date" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} />
@@ -219,6 +221,109 @@ export default function Dashboard() {
         </div>
       )}
     </>
+  );
+}
+
+/** Abrir e fechar o caixa (antes ficava na tela de Mesas). Sem caixa aberto não dá para fechar contas nem concluir entregas. */
+function CartaoCaixa({ aoMudar }: { aoMudar: () => void }) {
+  const { estado, recarregarEstado } = useGestao();
+  const { avisar, confirmar } = useAvisos();
+  const [ocupado, setOcupado] = useState(false);
+  if (!estado) return null;
+  const r = estado.resumoDoDia;
+  const abertas = estado.mesas.filter((m) => m.sessao).length;
+
+  const depois = () => {
+    recarregarEstado();
+    aoMudar();
+  };
+
+  const abrir = async () => {
+    setOcupado(true);
+    try {
+      const t = await gestao.post<Fechamento>('/turno/abrir');
+      avisar(`Caixa aberto às ${hora(t.abertoEm)}.`);
+      depois();
+    } catch (e) {
+      avisar(mensagemDe(e), 'erro');
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const fechar = async () => {
+    if (
+      !(await confirmar({
+        titulo: 'Fechar o caixa?',
+        texto: (
+          <>
+            Fecha o período aberto em <b>{dataHora(r.abertoEm)}</b> com {plural(r.mesasFechadas, 'mesa fechada', 'mesas fechadas')} e{' '}
+            {reais(r.faturamentoSubtotal)}. Ele fica salvo em Fechamentos de caixa, e o caixa só volta a contar quando alguém clicar em{' '}
+            <b>Abrir caixa</b>.
+            {abertas > 0 && (
+              <b className="mt-2 block text-amber-700">
+                Ainda há {plural(abertas, 'mesa aberta', 'mesas abertas')} — elas só podem ser fechadas depois que o caixa for aberto de novo.
+              </b>
+            )}
+          </>
+        ),
+        confirmar: 'Fechar caixa',
+      }))
+    )
+      return;
+    setOcupado(true);
+    try {
+      const f = await gestao.post<Fechamento>('/turno/fechar');
+      avisar(`Caixa fechado: ${reais(f.faturamentoSubtotal)} em ${plural(f.mesasFechadas, 'mesa', 'mesas')}.`);
+      depois();
+    } catch (e) {
+      avisar(mensagemDe(e), 'erro');
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <section className="cartao mb-5 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${r.aberto ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}>
+          {r.aberto ? <LockOpen className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-bold">Caixa</h2>
+            <Selo cor={r.aberto ? 'verde' : 'cinza'}>{r.aberto ? `Aberto desde ${hora(r.abertoEm)}` : 'Fechado'}</Selo>
+          </div>
+          <p className="mt-0.5 text-sm text-stone-600">
+            {r.aberto ? (
+              <>
+                Vendido no período: <b className="text-stone-900">{reais(r.faturamentoSubtotal)}</b> · {plural(r.mesasFechadas, 'mesa fechada', 'mesas fechadas')} · desde {dataHora(r.abertoEm)}
+              </>
+            ) : (
+              <>
+                {r.ultimoFechamentoEm ? `Fechado em ${dataHora(r.ultimoFechamentoEm)}. ` : ''}Abra o caixa para fechar contas das mesas e concluir entregas.
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {r.aberto ? (
+          <Botao variante="escuro" icone={<Lock className="h-4 w-4" />} carregando={ocupado} onClick={fechar}>
+            Fechar caixa
+          </Botao>
+        ) : (
+          <Botao icone={<LockOpen className="h-4 w-4" />} carregando={ocupado} onClick={abrir}>
+            Abrir caixa
+          </Botao>
+        )}
+        <Link to="../caixa">
+          <Botao variante="secundario" icone={<Wallet className="h-4 w-4" />}>
+            Anteriores
+          </Botao>
+        </Link>
+      </div>
+    </section>
   );
 }
 

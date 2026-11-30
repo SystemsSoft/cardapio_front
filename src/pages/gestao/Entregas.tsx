@@ -756,7 +756,7 @@ interface Relatorio {
   pedidos?: { id: number; clienteNome: string; bairro: string; formaPagamento: string; total: number; taxaEntrega: number; entregueEm: string }[];
 }
 
-/** Quanto foi vendido em entregas desde a abertura do caixa (o mesmo período de "Vendido no período" em Mesas). */
+/** Quanto foi vendido em entregas desde a abertura do caixa (o mesmo período de "Vendido no período" do caixa, no Dashboard). */
 function JanelaRelatorio({ aoFechar }: { aoFechar: () => void }) {
   const [r, setR] = useState<Relatorio | null>(null);
   const [erro, setErro] = useState('');
@@ -775,7 +775,7 @@ function JanelaRelatorio({ aoFechar }: { aoFechar: () => void }) {
         <Carregando />
       ) : !r.caixaAberto ? (
         <Aviso tipo="info" titulo="O caixa está fechado">
-          O relatório mostra as entregas desde a abertura do caixa. Abra o caixa na tela de Mesas para começar um novo período.
+          O relatório mostra as entregas desde a abertura do caixa. Abra o caixa no Dashboard para começar um novo período.
           {r.ultimoFechamentoEm && ` O último período foi fechado em ${dataHoraCurta(r.ultimoFechamentoEm)} e está em Fechamentos de caixa.`}
         </Aviso>
       ) : (
