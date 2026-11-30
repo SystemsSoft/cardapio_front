@@ -8,6 +8,7 @@ import {
   FileCheck,
   FileText,
   History,
+  LayoutDashboard,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -176,6 +177,10 @@ export default function LayoutGestao() {
   if (!restaurante) return <Carregando tela />;
 
   const grupos: { titulo: string; itens: ItemMenu[] }[] = [
+    {
+      titulo: 'Gestão',
+      itens: [{ to: 'dashboard', rotulo: 'Dashboard', icone: LayoutDashboard }],
+    },
     {
       titulo: 'Salão',
       itens: [

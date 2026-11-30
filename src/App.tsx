@@ -17,6 +17,7 @@ const Entrega = lazy(() => import('./pages/entrega/Entrega'));
 const AcompanharEntrega = lazy(() => import('./pages/entrega/Entrega').then((m) => ({ default: m.AcompanharEntrega })));
 const Garcons = lazy(() => import('./pages/gestao/Garcons'));
 const Historico = lazy(() => import('./pages/gestao/Historico'));
+const Dashboard = lazy(() => import('./pages/gestao/Dashboard'));
 const Caixa = lazy(() => import('./pages/gestao/Caixa'));
 const Notas = lazy(() => import('./pages/gestao/Notas'));
 const Cardapio = lazy(() => import('./pages/gestao/Cardapio'));
@@ -51,6 +52,7 @@ export default function App() {
               <Route path="pedidos" element={<Pagina><Pedidos /></Pagina>} />
               <Route path="entregas" element={<Pagina><Entregas /></Pagina>} />
               <Route path="garcons" element={<Pagina><Garcons /></Pagina>} />
+              <Route path="dashboard" element={<Pagina><Dashboard /></Pagina>} />
               <Route path="historico" element={<Pagina><Historico /></Pagina>} />
               <Route path="caixa" element={<Pagina><Caixa /></Pagina>} />
               <Route path="notas" element={<Pagina><Notas /></Pagina>} />
