@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cx } from './ui';
 
 /**
@@ -250,5 +250,116 @@ export function ColunasEmpilhadas({
         ))}
       </div>
     </div>
+  );
+}
+
+/** Escala sequencial (uma cor, do claro ao escuro) para intensidade. Zero fica na cor da superfície. */
+const ESCALA_AZUL = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95'];
+const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const ORDEM_DIAS = [1, 2, 3, 4, 5, 6, 0]; // semana começando na segunda
+
+/**
+ * Mapa de calor dia da semana × hora. `celulas`: [dia (0 = domingo), hora, quantidade].
+ * Mostra só as horas com movimento (e as do meio), com destaque ao passar o mouse.
+ */
+export function MapaCalor({ celulas, unidade = 'pedidos' }: { celulas: [number, number, number][]; unidade?: string }) {
+  const entrou = useEntrou(40);
+  const instantaneo = semMovimento();
+  const [ativa, setAtiva] = useState<string | null>(null);
+  const mapa = new Map(celulas.map(([d, h, n]) => [`${d}-${h}`, n]));
+  const horas = celulas.map(([, h]) => h);
+  if (!horas.length) return <p className="rounded-xl bg-stone-50 py-10 text-center text-sm text-stone-500">Sem pedidos neste período.</p>;
+  const de = Math.min(...horas);
+  const ate = Math.max(...horas);
+  const colunas = Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+  const maior = Math.max(...celulas.map(([, , n]) => n));
+  // n / maior em 6 faixas: o maior valor fica no tom mais escuro; zero fica na cor da superfície.
+  const cor = (n: number) => (n ? ESCALA_AZUL[Math.max(0, Math.ceil((n / maior) * ESCALA_AZUL.length) - 1)] : '#f5f5f4');
+  const [d, h] = (ativa ?? '').split('-').map(Number);
+  const n = ativa ? mapa.get(ativa) ?? 0 : 0;
+
+  return (
+    <div>
+      <div className="overflow-x-auto pb-1">
+        <div className="inline-grid min-w-full gap-[3px]" style={{ gridTemplateColumns: `4.25rem repeat(${colunas.length}, minmax(1.5rem, 1fr))` }} onMouseLeave={() => setAtiva(null)}>
+          <span />
+          {colunas.map((c) => (
+            <span key={c} className="pb-1 text-center text-[11px] tabular-nums text-stone-400">
+              {c}h
+            </span>
+          ))}
+          {ORDEM_DIAS.map((dia, linha) => (
+            <Fragment key={dia}>
+              <span className="flex items-center pr-2 text-xs font-medium text-stone-600">{DIAS[dia].slice(0, 3)}</span>
+              {colunas.map((c, i) => {
+                const chave = `${dia}-${c}`;
+                const v = mapa.get(chave) ?? 0;
+                return (
+                  <span
+                    key={chave}
+                    onMouseEnter={() => setAtiva(chave)}
+                    className={cx('h-7 rounded-[5px] ring-inset transition-[opacity,transform] duration-300', ativa === chave && 'ring-2 ring-stone-900')}
+                    style={{
+                      background: cor(v),
+                      opacity: entrou || instantaneo ? (ativa && ativa !== chave ? 0.55 : 1) : 0,
+                      transform: entrou || instantaneo ? 'scale(1)' : 'scale(.6)',
+                      transitionDelay: entrou && !ativa && !instantaneo ? `${(i + linha) * 18}ms` : '0ms',
+                    }}
+                    aria-label={`${DIAS[dia]}, ${c}h: ${v} ${unidade}`}
+                  />
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-stone-500">
+        <p className="min-h-[1rem] font-medium text-stone-700">
+          {ativa ? `${DIAS[d]}, ${h}h às ${h + 1}h: ${n} ${n === 1 ? unidade.replace(/s$/, '') : unidade}` : 'Passe o mouse (ou toque) num quadrado para ver o número.'}
+        </p>
+        <span className="flex items-center gap-1.5">
+          Menos
+          {['#f5f5f4', ...ESCALA_AZUL].map((c) => (
+            <span key={c} className="h-3 w-3 rounded-[3px]" style={{ background: c }} />
+          ))}
+          Mais
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Lista de barras horizontais (uma série): nome, barra proporcional e números. Cresce da esquerda ao abrir. */
+export function BarrasLista({ itens, formatar, cor = CORES_SERIES[0] }: { itens: { rotulo: string; valor: number; extra?: string }[]; formatar: (v: number) => string; cor?: string }) {
+  const entrou = useEntrou(60);
+  const instantaneo = semMovimento();
+  const total = itens.reduce((s, i) => s + i.valor, 0);
+  const maior = Math.max(1, ...itens.map((i) => i.valor));
+  if (!total) return <p className="rounded-xl bg-stone-50 py-8 text-center text-sm text-stone-500">Nada recebido neste período.</p>;
+  return (
+    <ul className="space-y-3">
+      {itens.map((i, k) => (
+        <li key={i.rotulo}>
+          <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
+            <span className="min-w-0 truncate font-medium text-stone-800">{i.rotulo}</span>
+            <span className="shrink-0 tabular-nums">
+              <b className="text-stone-900">{formatar(i.valor)}</b>
+              <span className="ml-2 inline-block w-11 text-right text-xs text-stone-500">{((i.valor / total) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span>
+            </span>
+          </div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-stone-100">
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: entrou || instantaneo ? `${(i.valor / maior) * 100}%` : '0%',
+                background: cor,
+                transition: instantaneo ? 'none' : `width 800ms cubic-bezier(.22,.8,.3,1) ${k * 90}ms`,
+              }}
+            />
+          </div>
+          {i.extra && <p className="mt-0.5 text-xs text-stone-500">{i.extra}</p>}
+        </li>
+      ))}
+    </ul>
   );
 }

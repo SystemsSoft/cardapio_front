@@ -1,8 +1,8 @@
-import { ArrowRight, Bike, Lock, LockOpen, Store, TrendingDown, TrendingUp, UtensilsCrossed, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Bike, Clock, CreditCard, Lock, LockOpen, Minus, Receipt, Store, TrendingDown, TrendingUp, UtensilsCrossed, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { COR_OUTROS, CORES_SERIES, ColunasEmpilhadas, Pizza, type Fatia } from '../../components/graficos';
-import { Botao, Campo, Carregando, Entrada, Selo, Titulo, useAvisos } from '../../components/ui';
+import { BarrasLista, COR_OUTROS, CORES_SERIES, ColunasEmpilhadas, MapaCalor, Pizza, type Fatia } from '../../components/graficos';
+import { Botao, Campo, Carregando, Entrada, Selo, Titulo, cx, useAvisos } from '../../components/ui';
 import { gestao, mensagemDe } from '../../lib/api';
 import { dataHora, hojeLocal, hora, limiteDoDia, plural, reais } from '../../lib/formato';
 import { useGestao } from './contexto';
@@ -20,7 +20,21 @@ interface Canal {
   quantidade: number;
   valor: number;
 }
+interface Metricas {
+  faturamento: number;
+  salao: number;
+  delivery: number;
+  fechamentos: number;
+  ticketMesa: number;
+  ticketEntrega: number;
+  contas: number;
+  entregas: number;
+}
 interface Painel {
+  metricas: Metricas;
+  anterior: (Metricas & { de: string; ate: string }) | null;
+  pagamentos: { forma: string; valor: number; quantidade: number }[];
+  picos: { salao: [number, number, number][]; delivery: [number, number, number][] };
   caixa: { fechamentos: Fechamento[]; totais: { fechamentos: number; mesasFechadas: number; faturamentoSubtotal: number; entregas: number; faturamentoEntregas: number } };
   vendas: { salao: Canal; delivery: Canal; todos: Canal };
   caixaAberto: boolean;
@@ -84,6 +98,7 @@ export default function Dashboard() {
       const q = new URLSearchParams();
       if (de) q.set('de', limiteDoDia(de));
       if (ate) q.set('ate', limiteDoDia(ate, true));
+      q.set('fuso', String(-new Date().getTimezoneOffset()));
       setDados(await gestao.get<Painel>(`/dashboard?${q}`));
       setVersao((v) => v + 1);
     } catch (e) {
@@ -118,7 +133,8 @@ export default function Dashboard() {
   ];
 
   const t = dados?.caixa.totais;
-  const salao = t ? t.faturamentoSubtotal - t.faturamentoEntregas : 0;
+  const m = dados?.metricas;
+  const a = dados?.anterior ?? null;
   const colunas = (dados?.caixa.fechamentos ?? [])
     .slice(0, 14)
     .reverse()
@@ -167,12 +183,47 @@ export default function Dashboard() {
         <Carregando />
       ) : (
         <div key={versao} className={carregando ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
-          <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Numero rotulo="Faturamento" valor={reais(t.faturamentoSubtotal)} dica="Salão + delivery, sem serviço e sem taxa de entrega" />
-            <Numero rotulo="Salão" valor={reais(salao)} dica={plural(t.mesasFechadas, 'mesa fechada', 'mesas fechadas')} />
-            <Numero rotulo="Delivery" valor={reais(t.faturamentoEntregas)} dica={plural(t.entregas, 'entrega concluída', 'entregas concluídas')} />
-            <Numero rotulo="Fechamentos de caixa" valor={String(t.fechamentos)} dica={dados.caixaAberto ? 'O caixa de agora entra quando for fechado' : 'Períodos fechados'} />
+          <div className="mb-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Numero rotulo="Faturamento" valor={reais(m!.faturamento)} atual={m!.faturamento} antes={a?.faturamento} dica="Salão + delivery, sem serviço e sem taxa de entrega" />
+            <Numero rotulo="Salão" valor={reais(m!.salao)} atual={m!.salao} antes={a?.salao} dica={plural(t.mesasFechadas, 'mesa fechada', 'mesas fechadas')} />
+            <Numero rotulo="Delivery" valor={reais(m!.delivery)} atual={m!.delivery} antes={a?.delivery} dica={plural(t.entregas, 'entrega concluída', 'entregas concluídas')} />
+            <Numero
+              rotulo="Fechamentos de caixa"
+              valor={String(m!.fechamentos)}
+              atual={m!.fechamentos}
+              antes={a?.fechamentos}
+              dica={dados.caixaAberto ? 'O caixa de agora entra quando for fechado' : 'Períodos fechados'}
+            />
           </div>
+          <p className="mb-5 text-xs text-stone-500">
+            {a
+              ? `As setas comparam com o período anterior, de mesmo tamanho: ${dataCurtaAno(a.de)} a ${dataCurtaAno(a.ate)}.`
+              : 'Escolha um período com datas para comparar com o período anterior.'}
+          </p>
+
+          <div className="mb-6 grid gap-4 lg:grid-cols-5">
+            <section className="cartao p-4 sm:p-5 lg:col-span-2">
+              <h2 className="mb-4 flex items-center gap-2 font-bold">
+                <Receipt className="h-4 w-4 text-stone-500" /> Ticket médio
+              </h2>
+              <div className="grid grid-cols-2 gap-3">
+                <Ticket rotulo="Por mesa" icone={<UtensilsCrossed className="h-4 w-4" />} valor={m!.ticketMesa} antes={a?.ticketMesa} dica={plural(m!.contas, 'conta fechada', 'contas fechadas')} />
+                <Ticket rotulo="Por entrega" icone={<Bike className="h-4 w-4" />} valor={m!.ticketEntrega} antes={a?.ticketEntrega} dica={plural(m!.entregas, 'entrega', 'entregas')} />
+              </div>
+              <p className="mt-3 text-xs text-stone-500">Mesa: total da conta com serviço. Entrega: itens + taxa de entrega.</p>
+            </section>
+            <section className="cartao p-4 sm:p-5 lg:col-span-3">
+              <h2 className="mb-4 flex items-center gap-2 font-bold">
+                <CreditCard className="h-4 w-4 text-stone-500" /> Formas de pagamento
+              </h2>
+              <BarrasLista
+                itens={dados.pagamentos.map((p) => ({ rotulo: p.forma, valor: p.valor, extra: plural(p.quantidade, 'pagamento', 'pagamentos') }))}
+                formatar={reais}
+              />
+            </section>
+          </div>
+
+          <Picos picos={dados.picos} />
 
           <section className="cartao mb-6 p-4 sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -384,12 +435,120 @@ function LinhaPizzas({
   );
 }
 
-function Numero({ rotulo, valor, dica }: { rotulo: string; valor: string; dica: string }) {
+const dataCurtaAno = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+
+/** Seta com a variação em relação ao período anterior (verde subiu, vermelho caiu; sempre com ícone e número). */
+function Variacao({ atual, antes }: { atual: number; antes?: number }) {
+  if (antes == null || (!atual && !antes)) return null;
+  if (!antes)
+    return <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">novo</span>;
+  const pct = ((atual - antes) / antes) * 100;
+  const igual = Math.abs(pct) < 0.5;
+  const Icone = igual ? Minus : pct > 0 ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span
+      title={`Período anterior: ${antes.toLocaleString('pt-BR')}`}
+      className={cx(
+        'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+        igual ? 'bg-stone-100 text-stone-600' : pct > 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700',
+      )}
+    >
+      <Icone className="h-3 w-3" />
+      {igual ? 'igual' : `${Math.abs(pct).toLocaleString('pt-BR', { maximumFractionDigits: pct > -10 && pct < 10 ? 1 : 0 })}%`}
+    </span>
+  );
+}
+
+function Numero({ rotulo, valor, dica, atual, antes }: { rotulo: string; valor: string; dica: string; atual: number; antes?: number }) {
   return (
     <div className="cartao p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{rotulo}</p>
-      <p className="mt-1 text-xl font-bold tabular-nums">{valor}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <p className="text-xl font-bold tabular-nums">{valor}</p>
+        <Variacao atual={atual} antes={antes} />
+      </div>
       <p className="mt-0.5 text-xs text-stone-500">{dica}</p>
+    </div>
+  );
+}
+
+function Ticket({ rotulo, icone, valor, antes, dica }: { rotulo: string; icone: ReactNode; valor: number; antes?: number; dica: string }) {
+  return (
+    <div className="rounded-xl bg-stone-50 p-3">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-stone-500">
+        {icone}
+        {rotulo}
+      </p>
+      <p className="mt-1 text-2xl font-extrabold tracking-tight tabular-nums">{valor ? reais(valor) : '—'}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <Variacao atual={valor} antes={antes} />
+        <span className="text-xs text-stone-500">{dica}</span>
+      </div>
+    </div>
+  );
+}
+
+const NOMES_DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+
+/** Horários e dias de pico: mapa de calor + as três respostas que importam (hora, dia e faixa mais movimentados). */
+function Picos({ picos }: { picos: Painel['picos'] }) {
+  const [canal, setCanal] = useState<ChaveCanal>('todos');
+  const celulas = useMemo(() => {
+    const soma = new Map<string, number>();
+    const fontes = canal === 'todos' ? [...picos.salao, ...picos.delivery] : picos[canal];
+    for (const [d, h, n] of fontes) soma.set(`${d}-${h}`, (soma.get(`${d}-${h}`) ?? 0) + n);
+    return [...soma].map(([k, n]) => [...k.split('-').map(Number), n] as [number, number, number]);
+  }, [picos, canal]);
+  const total = celulas.reduce((s, [, , n]) => s + n, 0);
+  const pico = [...celulas].sort((x, y) => y[2] - x[2])[0];
+  const porDia = Array.from({ length: 7 }, (_, d) => celulas.filter(([x]) => x === d).reduce((s, [, , n]) => s + n, 0));
+  const porHora = new Map<number, number>();
+  for (const [, h, n] of celulas) porHora.set(h, (porHora.get(h) ?? 0) + n);
+  const diaForte = porDia.indexOf(Math.max(...porDia));
+  const horaForte = [...porHora].sort((x, y) => y[1] - x[1])[0];
+
+  return (
+    <section className="cartao mb-6 p-4 sm:p-5">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 font-bold">
+            <Clock className="h-4 w-4 text-stone-500" /> Horários e dias de pico
+          </h2>
+          <p className="text-sm text-stone-500">Quantos pedidos chegam em cada dia da semana e hora. Quanto mais escuro, mais movimento.</p>
+        </div>
+        <div className="flex rounded-xl bg-stone-100 p-1" role="tablist" aria-label="Canal">
+          {[CANAIS[2], CANAIS[0], CANAIS[1]].map((c) => (
+            <button
+              key={c.chave}
+              type="button"
+              role="tab"
+              aria-selected={canal === c.chave}
+              onClick={() => setCanal(c.chave)}
+              className={cx('rounded-lg px-3 py-1.5 text-sm font-semibold transition', canal === c.chave ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800')}
+            >
+              {c.chave === 'todos' ? 'Todos' : c.titulo}
+            </button>
+          ))}
+        </div>
+      </div>
+      {total > 0 && (
+        <div className="mb-4 grid gap-2 sm:grid-cols-3">
+          <Destaque rotulo="Horário de pico" valor={`${NOMES_DIAS[pico[0]]}, ${pico[1]}h`} dica={plural(pico[2], 'pedido', 'pedidos')} />
+          <Destaque rotulo="Dia mais forte" valor={NOMES_DIAS[diaForte]} dica={plural(porDia[diaForte], 'pedido', 'pedidos')} />
+          <Destaque rotulo="Hora mais forte" valor={`${horaForte[0]}h às ${horaForte[0] + 1}h`} dica={`${plural(horaForte[1], 'pedido', 'pedidos')} somando a semana`} />
+        </div>
+      )}
+      <MapaCalor key={canal} celulas={celulas} />
+    </section>
+  );
+}
+
+function Destaque({ rotulo, valor, dica }: { rotulo: string; valor: string; dica: string }) {
+  return (
+    <div className="rounded-xl bg-stone-50 px-3 py-2.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">{rotulo}</p>
+      <p className="font-bold text-stone-900">{valor.charAt(0).toUpperCase() + valor.slice(1)}</p>
+      <p className="text-xs text-stone-500">{dica}</p>
     </div>
   );
 }
