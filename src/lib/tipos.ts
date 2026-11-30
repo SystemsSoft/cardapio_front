@@ -55,6 +55,8 @@ export interface Restaurante {
   assinatura: Assinatura;
   contrato: SituacaoContrato;
   marca: Marca;
+  /** Comissão do garçom que já vem marcada ao fechar a conta (%). */
+  taxaServicoPadrao: number;
 }
 
 export interface Produto {

@@ -1,7 +1,7 @@
-import { CreditCard, ExternalLink, KeyRound, Save } from 'lucide-react';
+import { CreditCard, ExternalLink, KeyRound, Percent, Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Aviso, Botao, Campo, Carregando, Entrada, Selo, Titulo, useAvisos } from '../../components/ui';
+import { Aviso, Botao, Campo, Carregando, Entrada, Selo, Titulo, cx, useAvisos } from '../../components/ui';
 import { gestao, mensagemDe } from '../../lib/api';
 import { data, reais, telefone } from '../../lib/formato';
 import type { PrecoAssinatura, Restaurante as TRestaurante } from '../../lib/tipos';
@@ -55,6 +55,8 @@ export default function Restaurante() {
             <p className="text-xs text-stone-500">Para mudar o e-mail ou o usuário de acesso, fale com o suporte.</p>
           </section>
 
+          <ComissaoGarcom />
+
           <section className="cartao space-y-4 p-5">
             <h2 className="font-bold">Trocar senha</h2>
             <Campo rotulo="Nova senha" dica="Mínimo de 8 caracteres. Os outros aparelhos logados serão desconectados.">
@@ -85,6 +87,80 @@ export default function Restaurante() {
         <Assinatura />
       </div>
     </>
+  );
+}
+
+const OPCOES_COMISSAO = [0, 8, 10, 12, 15];
+const textoPct = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+/** Comissão do garçom (taxa de serviço) que já vem marcada ao fechar a conta. Dá para trocar em cada conta. */
+function ComissaoGarcom() {
+  const { restaurante, setRestaurante } = useGestao();
+  const { avisar } = useAvisos();
+  const [texto, setTexto] = useState(textoPct(restaurante.taxaServicoPadrao));
+  const [salvando, setSalvando] = useState(false);
+  const lido = texto.trim() === '' ? null : Number(texto.replace(',', '.'));
+  const valido = lido != null && Number.isFinite(lido) && lido >= 0 && lido <= 30;
+  const mudou = valido && Math.abs(lido! - restaurante.taxaServicoPadrao) > 0.001;
+
+  const salvar = async () => {
+    if (!valido) return avisar('A comissão precisa ficar entre 0% e 30%.', 'erro');
+    setSalvando(true);
+    try {
+      const r = await gestao.put<TRestaurante>('/taxa-servico', { percentual: lido });
+      setRestaurante(r);
+      setTexto(textoPct(r.taxaServicoPadrao));
+      avisar(r.taxaServicoPadrao ? `Comissão padrão: ${textoPct(r.taxaServicoPadrao)}%.` : 'Contas passam a abrir sem comissão.');
+    } catch (e) {
+      avisar(mensagemDe(e), 'erro');
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <section className="cartao space-y-4 p-5">
+      <div>
+        <h2 className="font-bold">Comissão do garçom</h2>
+        <p className="mt-1 text-sm text-stone-500">
+          A taxa de serviço que já vem marcada ao fechar a conta, no caixa e no celular do garçom. Em cada conta ainda dá para trocar ou não cobrar.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {OPCOES_COMISSAO.map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={valido && lido === v}
+            onClick={() => setTexto(textoPct(v))}
+            className={cx(
+              'rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition',
+              valido && lido === v ? 'bg-marca text-white ring-marca' : 'bg-white text-stone-700 ring-stone-200 hover:bg-stone-50',
+            )}
+          >
+            {v === 0 ? 'Sem comissão' : `${v}%`}
+          </button>
+        ))}
+        <label className="flex items-center gap-1.5 text-sm text-stone-600">
+          <span>Outra:</span>
+          <span className="relative">
+            <Entrada
+              id="comissao-padrao"
+              value={texto}
+              onChange={(e) => setTexto(e.target.value.replace(/[^\d.,]/g, '').slice(0, 5))}
+              inputMode="decimal"
+              aria-label="Porcentagem da comissão do garçom"
+              className={cx('w-20 py-1.5 pr-7 text-right font-semibold', !valido && 'border-red-400')}
+            />
+            <Percent className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+          </span>
+        </label>
+      </div>
+      {!valido && <p className="text-sm text-red-700">Use um valor de 0% a 30%.</p>}
+      <Botao icone={<Save className="h-4 w-4" />} carregando={salvando} disabled={!mudou} onClick={salvar}>
+        Salvar comissão
+      </Botao>
+    </section>
   );
 }
 
