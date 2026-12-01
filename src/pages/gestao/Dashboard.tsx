@@ -91,22 +91,9 @@ function fatiasDe(lista: Vendido[], cores: Map<string, string>, dinheiro: (c: nu
 /** Dashboard da gestão: fechamentos de caixa do período e produtos mais e menos vendidos. */
 export default function Dashboard() {
   const { avisar } = useAvisos();
-  const [oculto, setOculto] = useState(() => {
-    try {
-      return localStorage.getItem('cardapio:ocultarValores') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const alternarOculto = () =>
-    setOculto((o) => {
-      try {
-        localStorage.setItem('cardapio:ocultarValores', o ? '0' : '1');
-      } catch {
-        /* sem armazenamento: vale só nesta visita */
-      }
-      return !o;
-    });
+  // Sempre abre com os valores escondidos; o olho mostra só enquanto a tela estiver aberta.
+  const [oculto, setOculto] = useState(true);
+  const alternarOculto = () => setOculto((o) => !o);
   const valores = useMemo(() => ({ oculto, dinheiro: (c: number) => (oculto ? MASCARA : reais(c)) }), [oculto]);
   const dinheiro = valores.dinheiro;
   const [de, setDe] = useState(hojeLocal(-30));
