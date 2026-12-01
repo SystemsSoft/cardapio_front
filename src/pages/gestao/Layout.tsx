@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Logo } from '../../components/comuns';
 import { Aviso, Botao, BotaoIcone, Carregando, cx, useAvisos } from '../../components/ui';
 import { gestao, sessao } from '../../lib/api';
 import { aplicarMarca } from '../../lib/marca';
@@ -88,6 +87,7 @@ export default function LayoutGestao() {
     const r = await gestao.get<Restaurante>('/restaurante');
     setRestaurante(r);
     aplicarMarca(r.marca.cor);
+    document.title = r.nome; // a aba do navegador mostra o restaurante, não o nome do sistema
   }, []);
 
   const recarregarEstado = useCallback(async () => {
@@ -298,23 +298,20 @@ export default function LayoutGestao() {
             recolhido ? 'w-[4.5rem]' : 'w-64',
           )}
         >
-          <div className="flex items-center gap-2 border-b border-stone-100 px-5 py-4">
-            <img src="/favicon.svg" alt="" className="h-8 w-8 shrink-0" />
-            <span className={cx('text-lg font-extrabold tracking-tight text-stone-900', sumir(recolhido))}>
-              Cardápio<span className="text-marca"> Online</span>
-            </span>
+          {/* Topo do menu: só a marca do restaurante (sem o nome do sistema) */}
+          <div className="border-b border-stone-100 px-4 py-3">
+            <Link
+              to="restaurante"
+              title={recolhido ? restaurante.nome : 'Dados do restaurante'}
+              className="-mx-1 flex items-center gap-3 overflow-hidden rounded-xl p-1 transition hover:bg-stone-100"
+            >
+              <MarcaMini restaurante={restaurante} />
+              <div className={cx('min-w-0', sumir(recolhido))}>
+                <p className="truncate text-base font-extrabold leading-tight tracking-tight text-stone-900">{restaurante.nome}</p>
+                <p className="truncate text-xs text-stone-500">@{restaurante.usuario}</p>
+              </div>
+            </Link>
           </div>
-          <Link
-            to="restaurante"
-            title={recolhido ? restaurante.nome : undefined}
-            className={cx('mx-3 mt-3 flex items-center gap-3 overflow-hidden rounded-xl transition-all duration-300 hover:bg-stone-100', recolhido ? 'bg-transparent p-1' : 'bg-stone-50 p-3')}
-          >
-            <MarcaMini restaurante={restaurante} />
-            <div className={cx('min-w-0', sumir(recolhido))}>
-              <p className="truncate text-sm font-semibold">{restaurante.nome}</p>
-              <p className="truncate text-xs text-stone-500">@{restaurante.usuario}</p>
-            </div>
-          </Link>
           <div className="rolagem-fina flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">{menu(recolhido)}</div>
           <div className="border-t border-stone-100 p-3">
             <button
@@ -372,8 +369,14 @@ export default function LayoutGestao() {
           <div className="fixed inset-0 z-50 lg:hidden">
             <div className="absolute inset-0 bg-stone-950/50" onClick={() => setMenuAberto(false)} />
             <div className="pt-seguro absolute inset-y-0 left-0 flex w-[85%] max-w-xs animate-surgir flex-col bg-white shadow-flutuante">
-              <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
-                <Logo />
+              <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <MarcaMini restaurante={restaurante} />
+                  <div className="min-w-0">
+                    <p className="truncate text-base font-extrabold leading-tight">{restaurante.nome}</p>
+                    <p className="truncate text-xs text-stone-500">@{restaurante.usuario}</p>
+                  </div>
+                </div>
                 <BotaoIcone rotulo="Fechar menu" onClick={() => setMenuAberto(false)}>
                   <X className="h-5 w-5" />
                 </BotaoIcone>
