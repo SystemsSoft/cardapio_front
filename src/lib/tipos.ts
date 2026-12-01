@@ -393,6 +393,8 @@ export interface Entrega {
   taxaEntrega: number;
   total: number;
   status: StatusEntrega;
+  /** A cozinha marcou como pronto (o status segue "preparando" até sair para entrega). */
+  prontoEm?: string | null;
   criadoEm: string;
   atualizadoEm: string;
   itens: ItemPedido[];

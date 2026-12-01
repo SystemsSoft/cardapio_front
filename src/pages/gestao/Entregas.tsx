@@ -489,6 +489,11 @@ function CartaoEntrega({ entrega: e, agora, aoMudar, taxaPadrao, aoTaxa }: { ent
     <article className="cartao overflow-hidden">
       <div className="flex items-center gap-2 border-b border-stone-100 px-4 py-2.5">
         <span className="rounded-lg bg-violet-600 px-2 py-0.5 text-xs font-bold text-white">Entrega #{e.id}</span>
+        {e.status === 'preparando' && e.prontoEm && (
+          <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800" title="A cozinha marcou como pronto">
+            Pronto na cozinha
+          </span>
+        )}
         <span className="ml-auto text-xs text-stone-500">{tempoDesde(e.criadoEm, agora)}</span>
         {aberto && (
           <button type="button" onClick={() => setEditando(true)} className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-800" aria-label="Editar pedido" title="Editar pedido">

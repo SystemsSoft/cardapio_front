@@ -8,6 +8,7 @@ const Landing = lazy(() => import('./pages/Landing'));
 const Mesa = lazy(() => import('./pages/cliente/Mesa'));
 const EscanearMesa = lazy(() => import('./pages/cliente/Escanear'));
 const Garcom = lazy(() => import('./pages/garcom/Garcom'));
+const Cozinha = lazy(() => import('./pages/cozinha/Cozinha'));
 const Admin = lazy(() => import('./pages/admin/Admin'));
 const LayoutGestao = lazy(() => import('./pages/gestao/Layout'));
 const Mesas = lazy(() => import('./pages/gestao/Mesas'));
@@ -18,6 +19,7 @@ const AcompanharEntrega = lazy(() => import('./pages/entrega/Entrega').then((m) 
 const Garcons = lazy(() => import('./pages/gestao/Garcons'));
 const Historico = lazy(() => import('./pages/gestao/Historico'));
 const Dashboard = lazy(() => import('./pages/gestao/Dashboard'));
+const CozinhaGestao = lazy(() => import('./pages/gestao/CozinhaGestao'));
 const Caixa = lazy(() => import('./pages/gestao/Caixa'));
 const Notas = lazy(() => import('./pages/gestao/Notas'));
 const Cardapio = lazy(() => import('./pages/gestao/Cardapio'));
@@ -42,6 +44,7 @@ export default function App() {
             {/* Mesmos endereços dos QR Codes já impressos */}
             <Route path="/cliente/:rid/mesa/:numero" element={<Mesa />} />
             <Route path="/garcom/:rid" element={<Garcom />} />
+            <Route path="/cozinha/:rid" element={<Cozinha />} />
             {/* Delivery: link e QR Code de entrega */}
             <Route path="/entrega/:rid" element={<Entrega />} />
             <Route path="/entrega/:rid/pedido/:codigo" element={<AcompanharEntrega />} />
@@ -52,6 +55,7 @@ export default function App() {
               <Route path="pedidos" element={<Pagina><Pedidos /></Pagina>} />
               <Route path="entregas" element={<Pagina><Entregas /></Pagina>} />
               <Route path="garcons" element={<Pagina><Garcons /></Pagina>} />
+              <Route path="cozinha" element={<Pagina><CozinhaGestao /></Pagina>} />
               <Route path="dashboard" element={<Pagina><Dashboard /></Pagina>} />
               <Route path="historico" element={<Pagina><Historico /></Pagina>} />
               <Route path="caixa" element={<Pagina><Caixa /></Pagina>} />
