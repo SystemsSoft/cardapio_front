@@ -1,5 +1,5 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Bike, Clock, CreditCard, Info, Lock, LockOpen, Minus, Receipt, Store, TrendingDown, TrendingUp, UtensilsCrossed, Wallet } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Bike, Clock, CreditCard, Eye, EyeOff, Info, Lock, LockOpen, Minus, Receipt, Store, TrendingDown, TrendingUp, UtensilsCrossed, Wallet } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BarrasLista, COR_OUTROS, CORES_SERIES, ColunasEmpilhadas, MapaCalor, Pizza, type Fatia } from '../../components/graficos';
 import { Botao, Campo, Carregando, Entrada, Janela, Selo, Titulo, cx, useAvisos } from '../../components/ui';
@@ -66,7 +66,12 @@ function coresDaLinha(listas: Vendido[][]): Map<string, string> {
   return mapa;
 }
 
-function fatiasDe(lista: Vendido[], cores: Map<string, string>, resto?: Vendido[]): Fatia[] {
+/** Valores em dinheiro escondidos pelo "olho" (R$ ••••). Quantidades e porcentagens continuam à mostra. */
+const MASCARA = 'R$ ••••';
+const Dinheiro = createContext<{ oculto: boolean; dinheiro: (c: number) => string }>({ oculto: false, dinheiro: reais });
+const useDinheiro = () => useContext(Dinheiro);
+
+function fatiasDe(lista: Vendido[], cores: Map<string, string>, dinheiro: (c: number) => string, resto?: Vendido[]): Fatia[] {
   const fatias: Fatia[] = [];
   let outros = (resto ?? []).reduce((s, v) => s + v.quantidade, 0);
   let outrosValor = (resto ?? []).reduce((s, v) => s + v.valor, 0);
@@ -77,15 +82,33 @@ function fatiasDe(lista: Vendido[], cores: Map<string, string>, resto?: Vendido[
       outrosValor += v.valor;
       continue;
     }
-    fatias.push({ chave: chaveDe(v), rotulo: v.nome, valor: v.quantidade, cor, detalhe: reais(v.valor) });
+    fatias.push({ chave: chaveDe(v), rotulo: v.nome, valor: v.quantidade, cor, detalhe: dinheiro(v.valor) });
   }
-  if (outros) fatias.push({ chave: 'outros', rotulo: 'Outros', valor: outros, cor: COR_OUTROS, detalhe: reais(outrosValor) });
+  if (outros) fatias.push({ chave: 'outros', rotulo: 'Outros', valor: outros, cor: COR_OUTROS, detalhe: dinheiro(outrosValor) });
   return fatias;
 }
 
 /** Dashboard da gestão: fechamentos de caixa do período e produtos mais e menos vendidos. */
 export default function Dashboard() {
   const { avisar } = useAvisos();
+  const [oculto, setOculto] = useState(() => {
+    try {
+      return localStorage.getItem('cardapio:ocultarValores') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const alternarOculto = () =>
+    setOculto((o) => {
+      try {
+        localStorage.setItem('cardapio:ocultarValores', o ? '0' : '1');
+      } catch {
+        /* sem armazenamento: vale só nesta visita */
+      }
+      return !o;
+    });
+  const valores = useMemo(() => ({ oculto, dinheiro: (c: number) => (oculto ? MASCARA : reais(c)) }), [oculto]);
+  const dinheiro = valores.dinheiro;
   const [de, setDe] = useState(hojeLocal(-30));
   const [ate, setAte] = useState(hojeLocal());
   const [dados, setDados] = useState<Painel | null>(null);
@@ -150,8 +173,23 @@ export default function Dashboard() {
     }));
 
   return (
-    <>
-      <Titulo titulo="Dashboard" subtitulo="Caixa, fechamentos e os produtos que mais e menos vendem, no salão e no delivery." />
+    <Dinheiro.Provider value={valores}>
+      <Titulo
+        titulo="Dashboard"
+        subtitulo="Caixa, fechamentos e os produtos que mais e menos vendem, no salão e no delivery."
+        acoes={
+          <button
+            type="button"
+            onClick={alternarOculto}
+            aria-pressed={oculto}
+            aria-label={oculto ? 'Mostrar valores' : 'Esconder valores'}
+            title={oculto ? 'Mostrar valores' : 'Esconder valores'}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-sm transition hover:bg-stone-50 hover:text-stone-900"
+          >
+            {oculto ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+          </button>
+        }
+      />
       <CartaoCaixa aoMudar={carregar} />
       <div className="cartao mb-5 flex flex-wrap items-end gap-3 p-4">
         <Campo rotulo="De">
@@ -185,11 +223,12 @@ export default function Dashboard() {
       ) : (
         <div key={versao} className={carregando ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
           <div className="mb-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Numero rotulo="Faturamento" valor={reais(m!.faturamento)} atual={m!.faturamento} antes={a?.faturamento} dica="Salão + delivery, sem serviço e sem taxa de entrega" />
-            <Numero rotulo="Salão" valor={reais(m!.salao)} atual={m!.salao} antes={a?.salao} dica={plural(t.mesasFechadas, 'mesa fechada', 'mesas fechadas')} />
-            <Numero rotulo="Delivery" valor={reais(m!.delivery)} atual={m!.delivery} antes={a?.delivery} dica={plural(t.entregas, 'entrega concluída', 'entregas concluídas')} />
+            <Numero rotulo="Faturamento" valor={dinheiro(m!.faturamento)} atual={m!.faturamento} antes={a?.faturamento} dica="Salão + delivery, sem serviço e sem taxa de entrega" />
+            <Numero rotulo="Salão" valor={dinheiro(m!.salao)} atual={m!.salao} antes={a?.salao} dica={plural(t.mesasFechadas, 'mesa fechada', 'mesas fechadas')} />
+            <Numero rotulo="Delivery" valor={dinheiro(m!.delivery)} atual={m!.delivery} antes={a?.delivery} dica={plural(t.entregas, 'entrega concluída', 'entregas concluídas')} />
             <Numero
               rotulo="Fechamentos de caixa"
+              emDinheiro={false}
               valor={String(m!.fechamentos)}
               atual={m!.fechamentos}
               antes={a?.fechamentos}
@@ -227,7 +266,7 @@ export default function Dashboard() {
               </h2>
               <BarrasLista
                 itens={dados.pagamentos.map((p) => ({ rotulo: p.forma, valor: p.valor, extra: plural(p.quantidade, 'pagamento', 'pagamentos') }))}
-                formatar={reais}
+                formatar={dinheiro}
               />
             </section>
           </div>
@@ -254,7 +293,7 @@ export default function Dashboard() {
                   { chave: 'salao', rotulo: 'Salão', cor: CORES_SERIES[0] },
                   { chave: 'entregas', rotulo: 'Delivery', cor: CORES_SERIES[1] },
                 ]}
-                formatar={reaisCurto}
+                formatar={(v) => (oculto ? MASCARA : reaisCurto(v))}
               />
             ) : (
               <p className="rounded-xl bg-stone-50 py-10 text-center text-sm text-stone-500">Nenhum caixa fechado neste período.</p>
@@ -281,13 +320,14 @@ export default function Dashboard() {
           />
         </div>
       )}
-    </>
+    </Dinheiro.Provider>
   );
 }
 
 /** Abrir e fechar o caixa (antes ficava na tela de Mesas). Sem caixa aberto não dá para fechar contas nem concluir entregas. */
 function CartaoCaixa({ aoMudar }: { aoMudar: () => void }) {
   const { estado, recarregarEstado } = useGestao();
+  const { dinheiro } = useDinheiro();
   const { avisar, confirmar } = useAvisos();
   const [ocupado, setOcupado] = useState(false);
   if (!estado) return null;
@@ -358,7 +398,7 @@ function CartaoCaixa({ aoMudar }: { aoMudar: () => void }) {
           <p className="mt-0.5 text-sm text-stone-600">
             {r.aberto ? (
               <>
-                Vendido no período: <b className="text-stone-900">{reais(r.faturamentoSubtotal)}</b> · {plural(r.mesasFechadas, 'mesa fechada', 'mesas fechadas')} · desde {dataHora(r.abertoEm)}
+                Vendido no período: <b className="text-stone-900">{dinheiro(r.faturamentoSubtotal)}</b> · {plural(r.mesasFechadas, 'mesa fechada', 'mesas fechadas')} · desde {dataHora(r.abertoEm)}
               </>
             ) : (
               <>
@@ -407,6 +447,7 @@ function LinhaPizzas({
   comOutros?: boolean;
   atrasoBase?: number;
 }) {
+  const { dinheiro } = useDinheiro();
   return (
     <section className="mb-6">
       <div className="mb-3 flex items-center gap-2">
@@ -430,7 +471,7 @@ function LinhaPizzas({
                 </h3>
                 <span className="text-xs text-stone-500">{plural(canal.quantidade, 'unidade', 'unidades')}</span>
               </div>
-              <Pizza fatias={fatiasDe(lista, cores, resto)} atraso={atrasoBase + i * 120} vazio={`Nenhuma venda ${c.chave === 'delivery' ? 'no delivery' : c.chave === 'salao' ? 'no salão' : ''} neste período.`} />
+              <Pizza fatias={fatiasDe(lista, cores, dinheiro, resto)} atraso={atrasoBase + i * 120} vazio={`Nenhuma venda ${c.chave === 'delivery' ? 'no delivery' : c.chave === 'salao' ? 'no salão' : ''} neste período.`} />
               {!comOutros && canal.semVenda > 0 && (
                 <p className="mt-3 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
                   {plural(canal.semVenda, 'produto do cardápio não vendeu', 'produtos do cardápio não venderam')} nenhuma unidade
@@ -448,7 +489,8 @@ function LinhaPizzas({
 const dataCurtaAno = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
 /** Seta com a variação em relação ao período anterior (verde subiu, vermelho caiu; sempre com ícone e número). */
-function Variacao({ atual, antes }: { atual: number; antes?: number }) {
+function Variacao({ atual, antes, emDinheiro }: { atual: number; antes?: number; emDinheiro?: boolean }) {
+  const { oculto, dinheiro } = useDinheiro();
   if (antes == null || (!atual && !antes)) return null;
   if (!antes)
     return <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">novo</span>;
@@ -457,7 +499,7 @@ function Variacao({ atual, antes }: { atual: number; antes?: number }) {
   const Icone = igual ? Minus : pct > 0 ? ArrowUpRight : ArrowDownRight;
   return (
     <span
-      title={`Período anterior: ${antes.toLocaleString('pt-BR')}`}
+      title={emDinheiro && oculto ? undefined : `Período anterior: ${emDinheiro ? dinheiro(antes) : antes.toLocaleString('pt-BR')}`}
       className={cx(
         'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
         igual ? 'bg-stone-100 text-stone-600' : pct > 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700',
@@ -469,13 +511,13 @@ function Variacao({ atual, antes }: { atual: number; antes?: number }) {
   );
 }
 
-function Numero({ rotulo, valor, dica, atual, antes }: { rotulo: string; valor: string; dica: string; atual: number; antes?: number }) {
+function Numero({ rotulo, valor, dica, atual, antes, emDinheiro = true }: { rotulo: string; valor: string; dica: string; atual: number; antes?: number; emDinheiro?: boolean }) {
   return (
     <div className="cartao p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{rotulo}</p>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         <p className="text-xl font-bold tabular-nums">{valor}</p>
-        <Variacao atual={atual} antes={antes} />
+        <Variacao atual={atual} antes={antes} emDinheiro={emDinheiro} />
       </div>
       <p className="mt-0.5 text-xs text-stone-500">{dica}</p>
     </div>
@@ -483,15 +525,16 @@ function Numero({ rotulo, valor, dica, atual, antes }: { rotulo: string; valor: 
 }
 
 function Ticket({ rotulo, icone, valor, antes, dica }: { rotulo: string; icone: ReactNode; valor: number; antes?: number; dica: string }) {
+  const { dinheiro } = useDinheiro();
   return (
     <div className="min-w-0 rounded-xl bg-stone-50 p-3">
       <p className="flex items-center gap-1.5 text-xs font-semibold text-stone-500">
         {icone}
         {rotulo}
       </p>
-      <p className="mt-1 whitespace-nowrap text-xl font-extrabold tracking-tight tabular-nums 2xl:text-2xl">{valor ? reais(valor) : '—'}</p>
+      <p className="mt-1 whitespace-nowrap text-xl font-extrabold tracking-tight tabular-nums 2xl:text-2xl">{valor ? dinheiro(valor) : '—'}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
-        <Variacao atual={valor} antes={antes} />
+        <Variacao atual={valor} antes={antes} emDinheiro />
         <span className="text-xs text-stone-500">{dica}</span>
       </div>
     </div>
