@@ -22,7 +22,7 @@ export function ImagemProduto({ imagem, nome, className }: { imagem: string; nom
 export function Logo({ className, claro }: { className?: string; claro?: boolean }) {
   return (
     <div className={cx('flex items-center gap-2', className)}>
-      <img src="/favicon.svg" alt="" className="h-8 w-8" />
+      <img src="/favicon.svg?v=3" alt="" className="h-8 w-8" />
       <span className={cx('text-lg font-extrabold tracking-tight', claro ? 'text-white' : 'text-stone-900')}>
         Cardápio<span className="text-marca"> Online</span>
       </span>
