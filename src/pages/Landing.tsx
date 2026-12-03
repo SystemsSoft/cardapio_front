@@ -53,7 +53,7 @@ export default function Landing() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link to="/cadastro">
                 <Botao tamanho="g" largo>
-                  Começar 7 dias grátis
+                  Começar grátis
                 </Botao>
               </Link>
               <a href="#video">
@@ -62,7 +62,7 @@ export default function Landing() {
                 </Botao>
               </a>
             </div>
-            <p className="mt-3 text-sm text-stone-500">Sem cartão de crédito. Cancele quando quiser.</p>
+            <p className="mt-3 text-sm text-stone-500">Sem cartão de crédito. Teste o tempo que quiser.</p>
           </div>
           <div className="relative mx-auto w-full max-w-sm">
             <div className="absolute -inset-6 rounded-[3rem] bg-marca/10 blur-2xl" />

@@ -15,13 +15,15 @@ export interface RestaurantePublico {
   marca: Marca;
 }
 
-export type TipoAssinatura = 'teste' | 'ativa' | 'pendente' | 'cancelada' | 'expirada';
+export type TipoAssinatura = 'teste' | 'ativa' | 'pendente' | 'cancelada';
 
 export interface Assinatura {
   tipo: TipoAssinatura;
   liberado: boolean;
   testeAte: string | null;
   diasRestantesTeste: number;
+  /** Teste sem prazo para acabar (nunca assinou): true na imensa maioria dos casos. */
+  semPrazo: boolean;
   statusStripe: string | null;
   assinaturaAte: string | null;
   cancelaNoFim: boolean;

@@ -423,11 +423,12 @@ function Faixas({ restaurante }: { restaurante: Restaurante }) {
   const faixas: ReactNode[] = [];
   if (!a.liberado && !naAssinatura) {
     faixas.push(
-      <Aviso key="b" tipo="erro" titulo="Seu período de teste terminou" acao={<Link to="restaurante#assinatura"><Botao tamanho="p">Ativar assinatura</Botao></Link>}>
+      <Aviso key="b" tipo="erro" titulo="Assinatura necessária" acao={<Link to="restaurante#assinatura"><Botao tamanho="p">Ativar assinatura</Botao></Link>}>
         Ative a assinatura para voltar a receber pedidos.
       </Aviso>,
     );
-  } else if (a.tipo === 'teste' && a.diasRestantesTeste <= 3 && !naAssinatura) {
+    // Bônus de dias de teste dado manualmente no /admin, acabando (não existe mais prazo automático).
+  } else if (a.tipo === 'teste' && !a.semPrazo && a.diasRestantesTeste <= 3 && !naAssinatura) {
     faixas.push(
       <Aviso key="t" tipo="alerta" titulo={`Seu teste grátis termina em ${a.diasRestantesTeste} ${a.diasRestantesTeste === 1 ? 'dia' : 'dias'}`} acao={<Link to="restaurante#assinatura"><Botao tamanho="p">Assinar agora</Botao></Link>}>
         Assine para não interromper os pedidos pelo celular.

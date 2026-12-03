@@ -217,11 +217,15 @@ function Assinatura() {
   };
 
   const selo = {
-    teste: <Selo cor="azul">Teste grátis · {a.diasRestantesTeste} {a.diasRestantesTeste === 1 ? 'dia' : 'dias'}</Selo>,
+    // semPrazo: nunca assinou, sem data para acabar. Sem semPrazo: bônus de dias dado no /admin.
+    teste: a.semPrazo ? (
+      <Selo cor="azul">Teste grátis</Selo>
+    ) : (
+      <Selo cor="azul">Teste grátis · {a.diasRestantesTeste} {a.diasRestantesTeste === 1 ? 'dia' : 'dias'}</Selo>
+    ),
     ativa: <Selo cor="verde">Ativa</Selo>,
     pendente: <Selo cor="amarelo">Pagamento pendente</Selo>,
     cancelada: <Selo cor="vermelho">Cancelada</Selo>,
-    expirada: <Selo cor="vermelho">Teste encerrado</Selo>,
   }[a.tipo];
 
   const p = info?.preco;
@@ -244,7 +248,8 @@ function Assinatura() {
             </p>
           )}
           <ul className="space-y-1 text-sm text-stone-600">
-            {a.tipo === 'teste' && <li>Seu teste grátis vai até {data(a.testeAte)}. Assine antes para não interromper os pedidos.</li>}
+            {a.tipo === 'teste' && !a.semPrazo && <li>Seus dias extras de teste vão até {data(a.testeAte)}. Assine antes para não interromper os pedidos.</li>}
+            {a.tipo === 'teste' && a.semPrazo && <li>Use o sistema o tempo que quiser, sem prazo. Assine quando fizer sentido para o seu restaurante.</li>}
             {a.tipo === 'ativa' && a.assinaturaAte && <li>{a.cancelaNoFim ? `Cancelada — funciona até ${data(a.assinaturaAte)}.` : `Próxima renovação em ${data(a.assinaturaAte)}.`}</li>}
             {a.tipo === 'pendente' && <li>A última cobrança foi recusada. O Stripe tentará de novo; atualize o cartão para evitar o bloqueio.</li>}
             {!a.liberado && <li className="font-semibold text-red-700">O sistema está pausado: os clientes não conseguem pedir pelo celular.</li>}
@@ -254,7 +259,7 @@ function Assinatura() {
             <Aviso tipo="alerta">A cobrança online ainda não foi configurada. Fale com o suporte do Cardápio Online.</Aviso>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {['teste', 'cancelada', 'expirada'].includes(a.tipo) && (
+              {['teste', 'cancelada'].includes(a.tipo) && (
                 <Botao icone={<CreditCard className="h-4 w-4" />} carregando={indo} onClick={() => ir('/assinatura/checkout')}>
                   Ativar assinatura
                 </Botao>

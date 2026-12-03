@@ -74,7 +74,7 @@ export function Login() {
         <>
           Ainda não tem conta?{' '}
           <Link to="/cadastro" className="font-semibold text-marca hover:underline">
-            Cadastre seu restaurante — 7 dias grátis
+            Cadastre seu restaurante — grátis
           </Link>
         </>
       }
@@ -179,7 +179,7 @@ export function Cadastro() {
       <form onSubmit={enviar} className="space-y-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Cadastre seu restaurante</h1>
-          <p className="mt-1 text-sm text-stone-500">7 dias grátis, sem cartão. Leva menos de 2 minutos.</p>
+          <p className="mt-1 text-sm text-stone-500">Grátis, sem cartão. Leva menos de 2 minutos.</p>
         </div>
         <Campo rotulo="Nome do restaurante">
           <Entrada value={f.nome} onChange={(e) => mudar('nome', e.target.value)} required maxLength={80} autoFocus />
@@ -238,7 +238,7 @@ export function Cadastro() {
         </div>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <Botao type="submit" largo tamanho="g" carregando={enviando} disabled={disp ? !disp.disponivel : false}>
-          Criar conta e começar o teste grátis
+          Criar conta e começar a usar
         </Botao>
       </form>
     </Moldura>

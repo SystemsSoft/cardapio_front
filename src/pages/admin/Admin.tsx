@@ -74,7 +74,6 @@ const SELO_TIPO: Record<TipoAssinatura, { rotulo: string; cor: 'azul' | 'verde' 
   ativa: { rotulo: 'Assinante', cor: 'verde' },
   pendente: { rotulo: 'Pendente', cor: 'amarelo' },
   cancelada: { rotulo: 'Cancelada', cor: 'vermelho' },
-  expirada: { rotulo: 'Expirada', cor: 'cinza' },
 };
 
 type Filtro = 'todos' | TipoAssinatura | 'bloqueados';
@@ -193,7 +192,8 @@ function Painel({ aoSair }: { aoSair: () => void }) {
                         <div className="flex flex-wrap gap-1">
                           <Selo cor={SELO_TIPO[r.assinatura.tipo].cor}>
                             {SELO_TIPO[r.assinatura.tipo].rotulo}
-                            {r.assinatura.tipo === 'teste' && ` · ${r.assinatura.diasRestantesTeste}d`}
+                            {r.assinatura.tipo === 'teste' && !r.assinatura.semPrazo && ` · ${r.assinatura.diasRestantesTeste}d`}
+                            {r.assinatura.tipo === 'teste' && r.assinatura.semPrazo && ' · sem prazo'}
                           </Selo>
                           {!r.assinatura.liberado && <Selo cor="vermelho">Bloqueado</Selo>}
                           {r.contrato.aceito && <Selo>Contrato ✓</Selo>}
@@ -311,8 +311,14 @@ function DetalheRestaurante({ restaurante: r, aoFechar, aoMudar }: { restaurante
             </Botao>
           </div>
           <div className="space-y-2">
-            <h3 className="font-bold">Estender teste grátis</h3>
-            <p className="text-xs text-stone-500">Teste atual até {dataHora(r.assinatura.testeAte)}</p>
+            <h3 className="font-bold">Dar dias extras de teste</h3>
+            <p className="text-xs text-stone-500">
+              {r.assinatura.semPrazo
+                ? 'Este restaurante nunca assinou: já usa o sistema de graça, sem prazo. Dias extras valem como bônus se ele cancelar/tiver problema no pagamento.'
+                : r.assinatura.testeAte
+                  ? `Bônus atual até ${dataHora(r.assinatura.testeAte)}`
+                  : 'Sem bônus de dias no momento.'}
+            </p>
             <div className="flex gap-2">
               <Entrada type="number" min={1} max={365} value={dias} onChange={(x) => setDias(x.target.value)} className="w-24" />
               <Botao
