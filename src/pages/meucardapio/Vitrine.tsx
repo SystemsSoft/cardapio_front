@@ -10,6 +10,7 @@ import type { Entrega, RestauranteVitrine, StatusEntrega } from '../../lib/tipos
 import { caminhos, conviteInstalar, noSubdominio, pedidosGuardados, type PedidoGuardado } from '../../lib/vitrine';
 import { calcularTaxa, textoTaxa } from '../entrega/Entrega';
 import { Nota } from './Estrelas';
+import { LinkPrivacidade } from './LinkPrivacidade';
 
 const CHAVE_POSICAO = 'meucardapio:posicao';
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -144,6 +145,10 @@ export default function Vitrine() {
           ))
         )}
       </main>
+
+      <footer className="mt-8">
+        <LinkPrivacidade antes="Como cuidamos dos seus dados:" />
+      </footer>
     </div>
   );
 }

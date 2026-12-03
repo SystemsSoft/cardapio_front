@@ -6,6 +6,7 @@ import { AreaTexto, Aviso, Botao, Carregando, Entrada, Janela, cx, useAvisos } f
 import { adicionaisEscolhidos, mesmosAdicionais, precoComAdicionais, textoAdicionais } from '../../lib/adicionais';
 import { api, apiCliente, mensagemDe } from '../../lib/api';
 import { Nota } from '../meucardapio/Estrelas';
+import { LinkPrivacidade } from '../meucardapio/LinkPrivacidade';
 import { AvaliarPedido, AvisarNoCelular } from '../meucardapio/Acompanhar';
 import { EnderecosNoPedido, useContaNoPedido } from '../meucardapio/EnderecosNoPedido';
 import { centavosDoTexto, reais, telefone, tempoDesde } from '../../lib/formato';
@@ -472,6 +473,7 @@ function Finalizar({
           )}
           <label className="block"><span className="rotulo">Observação (opcional)</span><AreaTexto value={obs} onChange={(e) => setObs(e.target.value)} maxLength={300} rows={2} placeholder="Ex.: interfone com defeito, ligar ao chegar" /></label>
         </section>
+        {canal === 'meucardapio' && <LinkPrivacidade antes="Seus dados vão para o restaurante preparar e entregar o pedido." />}
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
       </div>
     </Janela>

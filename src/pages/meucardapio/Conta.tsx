@@ -8,6 +8,8 @@ import { enderecoDaPosicao, obterPosicao } from '../../lib/geo';
 import { aplicarMarca } from '../../lib/marca';
 import type { ContaCliente, EnderecoSalvo } from '../../lib/tipos';
 import { caminhos } from '../../lib/vitrine';
+import { LinkPrivacidade } from './LinkPrivacidade';
+
 
 const Mapa = lazy(() => import('../../components/Mapa'));
 
@@ -80,6 +82,9 @@ function Acesso({ aoEntrar }: { aoEntrar: () => void }) {
         </Botao>
       </form>
       <p className="mt-3 text-center text-xs text-stone-500">A conta é opcional: serve para guardar endereços e ver seus pedidos em qualquer aparelho.</p>
+      <div className="mt-2">
+        <LinkPrivacidade antes="Antes de criar a conta, leia o" />
+      </div>
     </div>
   );
 }
@@ -150,6 +155,7 @@ function Dados({ aoSair }: { aoSair: () => void }) {
       <button type="button" onClick={() => setExcluindo(true)} className="mx-auto block text-sm font-semibold text-red-700 underline">
         Excluir minha conta
       </button>
+      <LinkPrivacidade antes="Seus dados:" />
 
       {editando && (
         <JanelaEndereco

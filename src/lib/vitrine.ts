@@ -7,6 +7,7 @@ export const caminhos = {
   inicio: BASE || '/',
   pedidos: `${BASE}/pedidos`,
   conta: `${BASE}/conta`,
+  privacidade: `${BASE}/privacidade`,
   restaurante: (rid: string | number) => `${BASE}/r/${rid}`,
   pedido: (rid: string | number, codigo: string) => `${BASE}/r/${rid}/pedido/${codigo}`,
 };
