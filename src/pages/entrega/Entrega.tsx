@@ -8,24 +8,27 @@ import { api, mensagemDe } from '../../lib/api';
 import { centavosDoTexto, reais, telefone, tempoDesde } from '../../lib/formato';
 import { distanciaM, enderecoDaPosicao, km, kmFaixa, obterPosicao, posicaoDoEndereco } from '../../lib/geo';
 import { aplicarMarca } from '../../lib/marca';
-import type { Categoria, ConfigEntregas, Entrega as PedidoEntrega, Produto, RestaurantePublico, StatusEntrega } from '../../lib/tipos';
+import type { Categoria, ConfigEntregas, Entrega as PedidoEntrega, Produto, RestaurantePublico, RestauranteVitrine, StatusEntrega } from '../../lib/tipos';
+import { caminhos, lembrarPedido } from '../../lib/vitrine';
 import { FolhaProduto, ListaCardapio } from '../cliente/Mesa';
 
 const Mapa = lazy(() => import('../../components/Mapa'));
 
 type Info = RestaurantePublico & Pick<ConfigEntregas, 'ativas' | 'taxaEntrega' | 'formasPagamento' | 'modoTaxa' | 'faixas' | 'origem'> & { liberado: boolean };
 
+type Taxas = Pick<ConfigEntregas, 'taxaEntrega' | 'modoTaxa' | 'faixas' | 'origem'>;
+
 /** Taxa de entrega para o ponto do cliente (igual ao cálculo do servidor, que é quem vale). */
-function calcularTaxa(info: Info, lat?: number | null, lng?: number | null) {
+export function calcularTaxa(info: Taxas, lat?: number | null, lng?: number | null) {
   const distancia = info.origem && lat != null && lng != null ? distanciaM(info.origem, lat, lng) : null;
   if (info.modoTaxa !== 'distancia') return { taxa: info.taxaEntrega, distancia, semLocal: false, fora: false };
   if (distancia == null) return { taxa: null, distancia, semLocal: true, fora: false };
   const f = info.faixas.find((x) => distancia <= x.ateKm * 1000);
   return { taxa: f ? f.taxa : null, distancia, semLocal: false, fora: !f };
 }
-const limiteKm = (info: Info) => kmFaixa(info.faixas[info.faixas.length - 1]?.ateKm ?? 0);
+export const limiteKm = (info: Taxas) => kmFaixa(info.faixas[info.faixas.length - 1]?.ateKm ?? 0);
 
-function textoTaxa(info: Info) {
+export function textoTaxa(info: Taxas) {
   if (info.modoTaxa === 'distancia') {
     const v = info.faixas.map((f) => f.taxa);
     const min = Math.min(...v);
@@ -69,13 +72,18 @@ function guardar(chave: string, valor: unknown) {
   }
 }
 
-function Cabecalho({ info }: { info: Info }) {
+function Cabecalho({ info, vitrine }: { info: Info; vitrine?: RestauranteVitrine | null }) {
   const { marca } = info;
   return (
     <header>
       <div className="relative h-36 overflow-hidden bg-marca sm:h-44">
         {marca.capa ? <img src={marca.capa} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-marca to-marca-escura" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
+        {vitrine && (
+          <Link to={caminhos.inicio} className="absolute left-4 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-stone-900 shadow" aria-label="Voltar aos restaurantes">
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+        )}
         <span className="pt-seguro absolute right-4 top-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-stone-900 shadow">
           <Bike className="h-4 w-4" /> Entrega
         </span>
@@ -91,19 +99,22 @@ function Cabecalho({ info }: { info: Info }) {
         <div className="min-w-0 pt-2">
           <h1 className="truncate text-xl font-extrabold tracking-tight">{info.nome}</h1>
           <p className="truncate text-sm text-stone-600">{textoTaxa(info)}</p>
+          {vitrine && <p className={cx('truncate text-sm font-semibold', vitrine.aberto ? 'text-emerald-700' : 'text-red-700')}>{vitrine.texto}</p>}
         </div>
       </div>
     </header>
   );
 }
 
-/** Delivery: cardápio + carrinho + dados de entrega. Endereço: /entrega/:rid (link e QR Code de entrega). */
-export default function Entrega() {
+/** Delivery: cardápio + carrinho + dados de entrega. Endereço: /entrega/:rid (link e QR Code de entrega).
+ *  `noMeuCardapio`: aberto pela vitrine (volta para a lista, respeita o horário e marca o canal do pedido). */
+export default function Entrega({ noMeuCardapio = false }: { noMeuCardapio?: boolean }) {
   const { rid = '' } = useParams();
   const navegar = useNavigate();
   const { avisar } = useAvisos();
   const [info, setInfo] = useState<Info | null>(null);
   const [cardapio, setCardapio] = useState<Categoria[] | null>(null);
+  const [vitrine, setVitrine] = useState<RestauranteVitrine | null>(null);
   const [erro, setErro] = useState('');
   const [aberto, setAberto] = useState<Produto | null>(null);
   const [itens, setItens] = useState<Item[]>(() => guardado(`entrega:${rid}:carrinho`, []));
@@ -120,7 +131,8 @@ export default function Entrega() {
       })
       .catch((e) => setErro(mensagemDe(e)));
     api.get<Categoria[]>(`/cliente/${rid}/cardapio`).then(setCardapio).catch((e) => setErro(mensagemDe(e)));
-  }, [rid]);
+    if (noMeuCardapio) api.get<RestauranteVitrine>(`/vitrine/${rid}`).then(setVitrine).catch((e) => setErro(mensagemDe(e)));
+  }, [rid, noMeuCardapio]);
   useEffect(() => carregar(), [carregar]);
   useEffect(() => guardar(`entrega:${rid}:carrinho`, itens), [rid, itens]);
 
@@ -147,29 +159,32 @@ export default function Entrega() {
         <div className="text-5xl">😕</div>
         <h1 className="text-xl font-bold">Não foi possível abrir o cardápio</h1>
         <p className="max-w-sm text-stone-600">{erro}</p>
+        {noMeuCardapio && <Link to={caminhos.inicio} className="font-semibold text-marca">Ver outros restaurantes</Link>}
       </div>
     );
-  if (!info || !cardapio) return <Carregando tela />;
-  const fechado = !info.ativas || !info.liberado;
+  if (!info || !cardapio || (noMeuCardapio && !vitrine)) return <Carregando tela />;
+  const foraDoHorario = noMeuCardapio && !vitrine!.aberto;
+  const fechado = !info.ativas || !info.liberado || foraDoHorario;
+  const acompanhar = (codigo: string) => (noMeuCardapio ? caminhos.pedido(rid, codigo) : `/entrega/${rid}/pedido/${codigo}`);
 
   return (
     <div className="mx-auto min-h-dvh max-w-2xl pb-28">
-      <Cabecalho info={info} />
+      <Cabecalho info={info} vitrine={vitrine} />
       <div className="space-y-3 px-4 pt-4">
         {fechado && (
-          <Aviso tipo="alerta" titulo="Não estamos recebendo pedidos de entrega agora">
-            Dá para ver o cardápio, mas os pedidos estão pausados. {info.telefone && `Fale com a gente: ${info.telefone}.`}
+          <Aviso tipo="alerta" titulo={foraDoHorario ? 'Fechado agora' : 'Não estamos recebendo pedidos de entrega agora'}>
+            {foraDoHorario ? `${vitrine!.texto}. Dá para ver o cardápio enquanto isso.` : 'Dá para ver o cardápio, mas os pedidos estão pausados.'} {info.telefone && `Fale com a gente: ${info.telefone}.`}
           </Aviso>
         )}
         {ultimo && (
-          <Link to={`/entrega/${rid}/pedido/${ultimo}`} className="cartao flex items-center gap-3 px-4 py-3 text-sm font-semibold">
+          <Link to={acompanhar(ultimo)} className="cartao flex items-center gap-3 px-4 py-3 text-sm font-semibold">
             <Clock className="h-5 w-5 text-marca" />
             <span className="flex-1">Acompanhar o seu último pedido</span>
             <span className="text-marca">Ver</span>
           </Link>
         )}
       </div>
-      <ListaCardapio cardapio={cardapio} aoAbrir={(p) => (fechado ? avisar('Os pedidos de entrega estão pausados agora.', 'info') : setAberto(p))} />
+      <ListaCardapio cardapio={cardapio} aoAbrir={(p) => (fechado ? avisar(foraDoHorario ? 'O restaurante está fechado agora.' : 'Os pedidos de entrega estão pausados agora.', 'info') : setAberto(p))} />
       <FolhaProduto produto={aberto} aoFechar={() => setAberto(null)} aoAdicionar={adicionar} />
 
       {qtd > 0 && !fechado && (
@@ -193,17 +208,19 @@ export default function Entrega() {
         <Finalizar
           rid={rid}
           info={info}
+          canal={noMeuCardapio ? 'meucardapio' : 'link'}
           itens={validos}
           produtos={produtos}
           setItens={setItens}
           subtotal={subtotal}
           aoFechar={() => setFinalizar(false)}
-          aoConcluir={(codigo) => {
+          aoConcluir={(codigo, total) => {
+            if (noMeuCardapio) lembrarPedido({ rid: Number(rid), codigo, restaurante: info.nome, total, criadoEm: new Date().toISOString() });
             guardar(`entrega:${rid}:ultimo`, codigo);
             // Grava já: a navegação desmonta a página antes do efeito que salva o carrinho rodar.
             guardar(`entrega:${rid}:carrinho`, []);
             setItens([]);
-            navegar(`/entrega/${rid}/pedido/${codigo}`);
+            navegar(acompanhar(codigo));
           }}
         />
       )}
@@ -214,6 +231,7 @@ export default function Entrega() {
 function Finalizar({
   rid,
   info,
+  canal,
   itens,
   produtos,
   setItens,
@@ -223,12 +241,13 @@ function Finalizar({
 }: {
   rid: string;
   info: Info;
+  canal: 'link' | 'meucardapio';
   itens: Item[];
   produtos: Map<number, Produto>;
   setItens: (f: (i: Item[]) => Item[]) => void;
   subtotal: number;
   aoFechar: () => void;
-  aoConcluir: (codigo: string) => void;
+  aoConcluir: (codigo: string, total: number) => void;
 }) {
   const [d, setD] = useState<Dados>(() => guardado(`entrega:dados`, { nome: '', telefone: '', endereco: '', complemento: '', bairro: '', referencia: '' }));
   const [forma, setForma] = useState('');
@@ -299,6 +318,7 @@ function Finalizar({
       guardar('entrega:dados', d);
       const r = await api.post<{ codigo: string }>(`/entrega/${rid}/pedidos`, {
         ...d,
+        canal,
         latitude: temLocal ? d.latitude : null,
         longitude: temLocal ? d.longitude : null,
         formaPagamento: forma,
@@ -311,7 +331,7 @@ function Finalizar({
           adicionais: adicionaisEscolhidos(produtos.get(i.produtoId)!, i.adicionais).map((a) => a.id),
         })),
       });
-      aoConcluir(r.codigo);
+      aoConcluir(r.codigo, total);
     } catch (e) {
       setErro(mensagemDe(e));
     } finally {
@@ -466,8 +486,9 @@ const FRASE: Record<StatusEntrega, string> = {
 };
 
 /** Acompanhamento do pedido de entrega (/entrega/:rid/pedido/:codigo). Atualiza sozinho. */
-export function AcompanharEntrega() {
+export function AcompanharEntrega({ noMeuCardapio = false }: { noMeuCardapio?: boolean }) {
   const { rid = '', codigo = '' } = useParams();
+  const cardapioDele = noMeuCardapio ? caminhos.restaurante(rid) : `/entrega/${rid}`;
   const agora = useAgora(20000);
   const [info, setInfo] = useState<Info | null>(null);
   const [pedido, setPedido] = useState<PedidoEntrega | null>(null);
@@ -498,7 +519,7 @@ export function AcompanharEntrega() {
         <div className="text-5xl">🔎</div>
         <h1 className="text-xl font-bold">Pedido não encontrado</h1>
         <p className="max-w-sm text-stone-600">{erro}</p>
-        <Link to={`/entrega/${rid}`} className="font-semibold text-marca">Ver o cardápio</Link>
+        <Link to={cardapioDele} className="font-semibold text-marca">Ver o cardápio</Link>
       </div>
     );
   if (!pedido) return <Carregando tela />;
@@ -508,7 +529,7 @@ export function AcompanharEntrega() {
   return (
     <div className="mx-auto min-h-dvh max-w-2xl px-4 pb-16">
       <header className="pt-seguro flex items-center gap-3 py-4">
-        <Link to={`/entrega/${rid}`} className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-cartao" aria-label="Voltar ao cardápio">
+        <Link to={noMeuCardapio ? caminhos.pedidos : cardapioDele} className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-cartao" aria-label="Voltar">
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div className="min-w-0">

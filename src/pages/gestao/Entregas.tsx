@@ -548,6 +548,7 @@ function CartaoEntrega({ entrega: e, agora, aoMudar, taxaPadrao, aoTaxa }: { ent
       <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 px-4 py-2.5 text-sm">
         <span className="font-bold">{reais(e.total)}</span>
         <Selo>{e.formaPagamento}</Selo>
+        {e.canal === 'meucardapio' && <Selo cor="azul">Meu Cardápio</Selo>}
         {e.trocoPara ? <span className="text-xs text-stone-600">Troco para {reais(e.trocoPara)} ({reais(e.trocoPara - e.total)})</span> : null}
         {!aberto && e.taxaEntrega > 0 && <span className="text-xs text-stone-500">inclui entrega {reais(e.taxaEntrega)}</span>}
       </div>
