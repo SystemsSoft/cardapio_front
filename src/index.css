@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --marca: 217 72 15;
-  --marca-escura: 163 54 11;
-  --marca-clara: 251 237 230;
+  --marca: 37 50 55;
+  --marca-escura: 28 38 41;
+  --marca-clara: 229 230 231;
   color-scheme: light;
 }
 
@@ -76,6 +76,6 @@
 /* Pino do mapa (Leaflet/OpenStreetMap) */
 .mapa-pino { width: 34px; height: 44px; position: relative; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)); }
 .mapa-pino::before { content: ""; position: absolute; left: 3px; top: 0; width: 28px; height: 28px; border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg); transform-origin: center; background: rgb(var(--marca, 217 72 15)); border: 3px solid #fff; top: 4px; }
+  transform: rotate(-45deg); transform-origin: center; background: rgb(var(--marca, 37 50 55)); border: 3px solid #fff; top: 4px; }
 .mapa-pino span { position: absolute; left: 13px; top: 14px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
 .leaflet-container { font: inherit; }

@@ -1,6 +1,6 @@
 // Cor da marca do restaurante → variáveis CSS usadas pelas classes `marca`, `marca-escura`, `marca-clara`.
 
-export const COR_PADRAO = '#d9480f';
+export const COR_PADRAO = '#253237';
 
 function rgb(hex: string): [number, number, number] {
   const h = /^#?([0-9a-f]{6})$/i.exec(hex)?.[1] ?? COR_PADRAO.slice(1);
