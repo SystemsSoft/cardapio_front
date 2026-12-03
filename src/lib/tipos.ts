@@ -415,3 +415,19 @@ export interface ConfigEntregas {
   faixas: FaixaEntrega[];
   origem: { latitude: number; longitude: number } | null;
 }
+
+/** Um dia do horário de funcionamento; null = fechado. */
+export type HorarioDia = { abre: string; fecha: string } | null;
+
+/** Participação do restaurante no Meu Cardápio (vitrine pública de delivery). */
+export interface ConfigVitrine {
+  participa: boolean;
+  tipoCozinha: string;
+  /** 7 posições, de domingo a sábado. */
+  horarios: HorarioDia[];
+  tipos: string[];
+  origem: { latitude: number; longitude: number } | null;
+  pendencias: string[];
+  visivel: boolean;
+  funcionamento: { aberto: boolean; texto: string };
+}

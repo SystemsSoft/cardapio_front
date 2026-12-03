@@ -9,6 +9,7 @@ import { CORES_FAIXAS, km, kmFaixa, linkBusca, linkMapa, linkRota, obterPosicao,
 import type { ConfigEntregas, Entrega, StatusEntrega } from '../../lib/tipos';
 import { useAgora } from '../../components/comuns';
 import { useGestao } from './contexto';
+import MeuCardapio from './MeuCardapio';
 import { EditorItens, itensParaEnviar, linhasDoPedido, totalDasLinhas, type LinhaEdicao } from '../../components/EditorItens';
 
 const Mapa = lazy(() => import('../../components/Mapa'));
@@ -104,6 +105,7 @@ export default function Entregas() {
       />
 
       <ConfiguracaoEntregas config={config} aoSalvar={(c) => setDados({ ...dados, config: c })} aoDivulgar={() => setDivulgar(true)} />
+      <MeuCardapio versao={`${config.ativas}-${config.origem?.latitude}-${config.origem?.longitude}`} />
 
       {!entregas.length ? (
         <Vazio icone={<Bike />} titulo="Nenhum pedido de entrega ainda">
