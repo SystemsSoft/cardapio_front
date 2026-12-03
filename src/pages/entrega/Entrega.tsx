@@ -4,7 +4,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ImagemProduto, useAgora } from '../../components/comuns';
 import { AreaTexto, Aviso, Botao, Carregando, Entrada, Janela, cx, useAvisos } from '../../components/ui';
 import { adicionaisEscolhidos, mesmosAdicionais, precoComAdicionais, textoAdicionais } from '../../lib/adicionais';
-import { api, mensagemDe } from '../../lib/api';
+import { api, apiCliente, mensagemDe } from '../../lib/api';
+import { Nota } from '../meucardapio/Estrelas';
+import { AvaliarPedido, AvisarNoCelular } from '../meucardapio/Acompanhar';
+import { EnderecosNoPedido, useContaNoPedido } from '../meucardapio/EnderecosNoPedido';
 import { centavosDoTexto, reais, telefone, tempoDesde } from '../../lib/formato';
 import { distanciaM, enderecoDaPosicao, km, kmFaixa, obterPosicao, posicaoDoEndereco } from '../../lib/geo';
 import { aplicarMarca } from '../../lib/marca';
@@ -100,6 +103,7 @@ function Cabecalho({ info, vitrine }: { info: Info; vitrine?: RestauranteVitrine
           <h1 className="truncate text-xl font-extrabold tracking-tight">{info.nome}</h1>
           <p className="truncate text-sm text-stone-600">{textoTaxa(info)}</p>
           {vitrine && <p className={cx('truncate text-sm font-semibold', vitrine.aberto ? 'text-emerald-700' : 'text-red-700')}>{vitrine.texto}</p>}
+          {vitrine && <p className="text-sm text-stone-600"><Nota avaliacao={vitrine.avaliacao} sufixo="" /></p>}
         </div>
       </div>
     </header>
@@ -300,6 +304,7 @@ function Finalizar({
       setLocalizando(false);
     }
   };
+  const conta = useContaNoPedido(canal === 'meucardapio', setD);
   const mudarQtd = (chave: string, q: number) => setItens((l) => (q <= 0 ? l.filter((i) => i.chave !== chave) : l.map((i) => (i.chave === chave ? { ...i, quantidade: q } : i))));
 
   const enviar = async () => {
@@ -316,7 +321,7 @@ function Finalizar({
     setEnviando(true);
     try {
       guardar('entrega:dados', d);
-      const r = await api.post<{ codigo: string }>(`/entrega/${rid}/pedidos`, {
+      const r = await apiCliente.post<{ codigo: string }>(`/entrega/${rid}/pedidos`, {
         ...d,
         canal,
         latitude: temLocal ? d.latitude : null,
@@ -331,6 +336,7 @@ function Finalizar({
           adicionais: adicionaisEscolhidos(produtos.get(i.produtoId)!, i.adicionais).map((a) => a.id),
         })),
       });
+      await conta.guardarSeMarcado(d);
       aoConcluir(r.codigo, total);
     } catch (e) {
       setErro(mensagemDe(e));
@@ -394,6 +400,7 @@ function Finalizar({
 
         <section className="space-y-3">
           <h3 className="text-sm font-bold uppercase tracking-wide text-stone-500">Dados da entrega</h3>
+          {canal === 'meucardapio' && <EnderecosNoPedido conta={conta} dados={d} aoEscolher={(e) => setD((x) => ({ ...x, ...e }))} />}
           <label className="block"><span className="rotulo">Seu nome</span><Entrada id="ent-nome" value={d.nome} onChange={(e) => mudar('nome', e.target.value)} maxLength={60} autoComplete="name" /></label>
           <label className="block">
             <span className="rotulo">Telefone (WhatsApp)</span>
@@ -561,6 +568,11 @@ export function AcompanharEntrega({ noMeuCardapio = false }: { noMeuCardapio?: b
           </>
         )}
       </section>
+
+      {noMeuCardapio && !cancelado && pedido.status !== 'entregue' && <AvisarNoCelular rid={rid} codigo={codigo} />}
+      {noMeuCardapio && pedido.status === 'entregue' && (
+        <AvaliarPedido rid={rid} codigo={codigo} avaliacao={pedido.avaliacao} aoAvaliar={(avaliacao) => setPedido({ ...pedido, avaliacao })} />
+      )}
 
       <section className="cartao mt-4 p-5 text-sm">
         <h2 className="mb-2 font-bold">Itens</h2>

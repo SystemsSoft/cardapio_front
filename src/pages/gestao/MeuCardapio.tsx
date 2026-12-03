@@ -5,6 +5,7 @@ import { gestao, mensagemDe } from '../../lib/api';
 import { obterPosicao, posicaoDoEndereco } from '../../lib/geo';
 import type { ConfigVitrine, HorarioDia } from '../../lib/tipos';
 import { useGestao } from './contexto';
+import Avaliacoes from './Avaliacoes';
 
 const Mapa = lazy(() => import('../../components/Mapa'));
 
@@ -46,6 +47,7 @@ export default function MeuCardapio({ versao }: { versao: string }) {
         </p>
         <p className="text-xs text-stone-500">{situacao}</p>
       </div>
+      <Avaliacoes versao={versao} />
       <Botao variante="secundario" onClick={() => setAberta(true)}>
         {config.participa ? 'Ajustar' : 'Quero aparecer'}
       </Botao>

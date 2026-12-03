@@ -1,14 +1,15 @@
-import { ArrowLeft, Bike, Download, LocateFixed, MapPin, ReceiptText, Search, Share } from 'lucide-react';
+import { ArrowLeft, Bike, Download, LocateFixed, MapPin, ReceiptText, Search, Share, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso, Botao, Carregando, Entrada, Vazio, cx } from '../../components/ui';
-import { api, mensagemDe } from '../../lib/api';
+import { api, apiCliente, mensagemDe, sessaoCliente } from '../../lib/api';
 import { reais, tempoDesde } from '../../lib/formato';
 import { km, obterPosicao, type Posicao } from '../../lib/geo';
 import { aplicarMarca } from '../../lib/marca';
 import type { Entrega, RestauranteVitrine, StatusEntrega } from '../../lib/tipos';
-import { caminhos, conviteInstalar, noSubdominio, pedidosGuardados } from '../../lib/vitrine';
+import { caminhos, conviteInstalar, noSubdominio, pedidosGuardados, type PedidoGuardado } from '../../lib/vitrine';
 import { calcularTaxa, textoTaxa } from '../entrega/Entrega';
+import { Nota } from './Estrelas';
 
 const CHAVE_POSICAO = 'meucardapio:posicao';
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -77,9 +78,12 @@ export default function Vitrine() {
     <div className="mx-auto min-h-dvh max-w-2xl px-4 pb-16">
       <header className="flex items-center gap-3 py-4">
         <img src="/favicon.svg?v=3" alt="" className="h-10 w-10 rounded-xl" />
-        <h1 className="flex-1 text-xl font-extrabold tracking-tight">Meu Cardápio</h1>
+        <h1 className="flex-1 whitespace-nowrap text-lg font-extrabold tracking-tight">Meu Cardápio</h1>
         <Link to={caminhos.pedidos} className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-semibold shadow-cartao">
-          <ReceiptText className="h-4 w-4" /> Meus pedidos
+          <ReceiptText className="h-4 w-4" /> Pedidos
+        </Link>
+        <Link to={caminhos.conta} className="flex h-9 w-9 items-center justify-center rounded-xl bg-white shadow-cartao" aria-label="Minha conta">
+          <User className="h-4 w-4" />
         </Link>
       </header>
 
@@ -126,6 +130,7 @@ export default function Vitrine() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold">{r.nome}</p>
                   <p className="truncate text-sm text-stone-500">
+                    <Nota avaliacao={r.avaliacao} />
                     {r.tipoCozinha}
                     {taxa.distancia != null && ` · ${km(taxa.distancia)}`}
                   </p>
@@ -188,19 +193,32 @@ const SITUACAO: Record<StatusEntrega, string> = {
   cancelado: 'Cancelado',
 };
 
-/** Pedidos feitos neste aparelho pelo Meu Cardápio. */
+/** Pedidos feitos neste aparelho (e na conta, se logado) pelo Meu Cardápio. */
 export function MeusPedidos() {
-  const [pedidos] = useState(pedidosGuardados);
+  const [pedidos, setPedidos] = useState(pedidosGuardados);
   const [status, setStatus] = useState<Record<string, StatusEntrega>>({});
+  // Logado: junta os pedidos da conta (feitos em qualquer aparelho) com os guardados neste.
+  useEffect(() => {
+    if (!sessaoCliente.ler()) return;
+    apiCliente
+      .get<(PedidoGuardado & { status: StatusEntrega })[]>('/conta/pedidos')
+      .then((daConta) => {
+        setStatus((s) => ({ ...s, ...Object.fromEntries(daConta.map((p) => [p.codigo, p.status])) }));
+        setPedidos((locais) =>
+          [...daConta, ...locais.filter((l) => !daConta.some((p) => p.codigo === l.codigo))].sort((a, b) => Date.parse(b.criadoEm) - Date.parse(a.criadoEm)),
+        );
+      })
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     aplicarMarca(null);
     document.title = 'Meus pedidos · Meu Cardápio';
-    for (const p of pedidos.slice(0, 10))
+    for (const p of pedidosGuardados().slice(0, 10))
       api
         .get<Entrega>(`/entrega/${p.rid}/pedidos/${p.codigo}`)
         .then((e) => setStatus((s) => ({ ...s, [p.codigo]: e.status })))
         .catch(() => {}); // pedido excluído pelo restaurante: fica sem situação
-  }, [pedidos]);
+  }, []);
 
   return (
     <div className="mx-auto min-h-dvh max-w-2xl px-4 pb-16">
@@ -212,7 +230,7 @@ export function MeusPedidos() {
       </header>
       {!pedidos.length ? (
         <Vazio icone={<MapPin />} titulo="Nenhum pedido ainda">
-          Os pedidos feitos neste aparelho aparecem aqui.
+          Os pedidos feitos neste aparelho e na sua conta aparecem aqui.
         </Vazio>
       ) : (
         <ul className="space-y-3">

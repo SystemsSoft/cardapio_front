@@ -381,6 +381,8 @@ export interface Entrega {
   codigo: string;
   /** 'meucardapio' quando veio da vitrine. */
   canal?: 'link' | 'meucardapio';
+  /** Só no acompanhamento do cliente. */
+  avaliacao?: { nota: number; comentario: string } | null;
   clienteNome: string;
   telefone: string;
   endereco: string;
@@ -429,6 +431,7 @@ export interface RestauranteVitrine {
   marca: RestaurantePublico['marca'];
   tipoCozinha: string;
   horarios: HorarioDia[];
+  avaliacao: ResumoAvaliacoes;
   aberto: boolean;
   /** "Aberto até 23:00" ou "Abre amanhã às 18:00". */
   texto: string;
@@ -449,4 +452,26 @@ export interface ConfigVitrine {
   pendencias: string[];
   visivel: boolean;
   funcionamento: { aberto: boolean; texto: string };
+}
+
+export interface ResumoAvaliacoes {
+  total: number;
+  /** 1 a 5; null sem avaliações. */
+  media: number | null;
+}
+
+export interface EnderecoSalvo {
+  id: number;
+  apelido: string;
+  endereco: string;
+  complemento: string;
+  bairro: string;
+  referencia: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface ContaCliente {
+  cliente: { id: number; nome: string; telefone: string };
+  enderecos: EnderecoSalvo[];
 }

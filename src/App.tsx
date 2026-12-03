@@ -19,6 +19,7 @@ const Entrega = lazy(() => import('./pages/entrega/Entrega'));
 const AcompanharEntrega = lazy(() => import('./pages/entrega/Entrega').then((m) => ({ default: m.AcompanharEntrega })));
 const Vitrine = lazy(() => import('./pages/meucardapio/Vitrine'));
 const MeusPedidos = lazy(() => import('./pages/meucardapio/Vitrine').then((m) => ({ default: m.MeusPedidos })));
+const Conta = lazy(() => import('./pages/meucardapio/Conta'));
 const Garcons = lazy(() => import('./pages/gestao/Garcons'));
 const Historico = lazy(() => import('./pages/gestao/Historico'));
 const Dashboard = lazy(() => import('./pages/gestao/Dashboard'));
@@ -38,6 +39,7 @@ const rotasMeuCardapio = (
   <>
     <Route path={BASE || '/'} element={<Vitrine />} />
     <Route path={`${BASE}/pedidos`} element={<MeusPedidos />} />
+    <Route path={`${BASE}/conta`} element={<Conta />} />
     <Route path={`${BASE}/r/:rid`} element={<Entrega noMeuCardapio />} />
     <Route path={`${BASE}/r/:rid/pedido/:codigo`} element={<AcompanharEntrega noMeuCardapio />} />
   </>

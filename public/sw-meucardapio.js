@@ -3,6 +3,38 @@
 
 const CACHE = 'meucardapio-v1';
 
+/* Aviso do andamento do pedido (Web Push). */
+self.addEventListener('push', (event) => {
+  let d;
+  try {
+    d = event.data.json();
+  } catch {
+    d = { titulo: 'Meu Cardápio', corpo: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(d.titulo || 'Meu Cardápio', {
+      body: d.corpo || '',
+      tag: d.tag,
+      renotify: !!d.tag,
+      vibrate: [200, 100, 200],
+      icon: '/icone-192.png',
+      badge: '/badge-96.png',
+      data: { url: d.url || '/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((janelas) => {
+      const aberta = janelas.find((j) => new URL(j.url).pathname === url);
+      return aberta ? aberta.focus() : self.clients.openWindow(url);
+    })
+  );
+});
+
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add('/')).then(() => self.skipWaiting()));
 });

@@ -40,6 +40,7 @@ export const sessao = guardado('cardapio:token');
 export const sessaoAdmin = guardado('cardapio:admin');
 export const nomeSalvo = guardado('cardapio:nome');
 export const urlBaseSalva = guardado('cardapio:urlBase');
+export const sessaoCliente = guardado('meucardapio:token');
 
 type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -119,6 +120,15 @@ export const gestao = cliente(
   (e) => {
     if (e.status === 401) window.dispatchEvent(new Event('cardapio:sessao-expirada'));
     if (e.status === 402) window.dispatchEvent(new Event('cardapio:bloqueado'));
+  },
+);
+
+/** Cliente do Meu Cardápio (conta opcional): manda o token se houver; sessão vencida sai sozinha. */
+export const apiCliente = cliente(
+  '',
+  () => sessaoCliente.ler(),
+  (e) => {
+    if (e.status === 401) sessaoCliente.limpar();
   },
 );
 

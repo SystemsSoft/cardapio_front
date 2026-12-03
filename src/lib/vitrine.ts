@@ -6,6 +6,7 @@ export const BASE = noSubdominio ? '' : '/meu-cardapio';
 export const caminhos = {
   inicio: BASE || '/',
   pedidos: `${BASE}/pedidos`,
+  conta: `${BASE}/conta`,
   restaurante: (rid: string | number) => `${BASE}/r/${rid}`,
   pedido: (rid: string | number, codigo: string) => `${BASE}/r/${rid}/pedido/${codigo}`,
 };
