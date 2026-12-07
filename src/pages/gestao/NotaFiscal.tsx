@@ -41,15 +41,15 @@ export default function NotaFiscal() {
         <Aviso
           tipo="alerta"
           className="mb-4"
-          titulo="Bebidas com tributação de comida"
+          titulo="Tributação de bebidas para conferir"
           acao={
             <Botao tamanho="p" variante="secundario" onClick={() => setAba('tributacao')}>
               Ver sugestões
             </Botao>
           }
         >
-          {config.sugestoesTributacao.join(', ')} {config.sugestoesTributacao.length === 1 ? 'está' : 'estão'} no perfil de comida preparada. Refrigerante, cerveja e
-          água costumam ter substituição tributária: confira com o seu contador.
+          Sugerimos outro perfil fiscal para {resumirNomes(config.sugestoesTributacao)}. Refrigerante, cerveja, chope e água costumam ter substituição tributária, e o
+          código CEST muda com a embalagem (lata, garrafa, PET): confira com o seu contador.
         </Aviso>
       )}
       <Abas<Aba>
@@ -182,7 +182,13 @@ function PassoAPasso({ config, setConfig }: { config: ConfigFiscal; setConfig: (
 const EDITAVEIS = [
   'razaoSocial', 'nomeFantasia', 'cnpj', 'ie', 'crt', 'logradouro', 'numero', 'complemento', 'bairro', 'codMunicipio',
   'municipio', 'uf', 'cep', 'telefone', 'serie', 'ambiente', 'proximoNumero', 'proximoNumeroHomologacao', 'servicoNaNota', 'cscId',
+  'aliquotaCbsSimples', 'aliquotaIbsSimples',
 ] as const;
+
+function resumirNomes(nomes: string[]) {
+  const mostrados = nomes.slice(0, 5).join(', ');
+  return nomes.length > 5 ? `${mostrados} e mais ${nomes.length - 5}` : mostrados;
+}
 type Editaveis = Pick<ConfigFiscal, (typeof EDITAVEIS)[number]>;
 
 function semExtras(c: ConfigFiscal): Editaveis {
@@ -240,6 +246,26 @@ function Empresa({ config, setConfig }: { config: ConfigFiscal; setConfig: (c: C
             </Selecao>
           </Campo>
         </section>
+
+        {f.crt === 1 && (
+          <section className="cartao space-y-4 p-5">
+            <div>
+              <h2 className="font-bold">Reforma tributária (IBS e CBS)</h2>
+              <p className="text-sm text-stone-500">
+                A partir de 2027, a nota do Simples informa o IBS e a CBS de cada item. As alíquotas efetivas dependem da sua faixa de faturamento: peça ao contador e
+                atualize quando a faixa mudar.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {texto('aliquotaCbsSimples', 'Alíquota efetiva da CBS (%)', { inputMode: 'decimal', placeholder: 'Ex.: 3,25' })}
+              {texto('aliquotaIbsSimples', 'Alíquota efetiva do IBS (%)', { inputMode: 'decimal', placeholder: 'Opcional' }, 'Deixe em branco se o contador não informar.')}
+            </div>
+            {config.ibsCbs.texto && (
+              <Aviso tipo={config.ibsCbs.envia ? 'info' : 'alerta'}>{config.ibsCbs.texto}</Aviso>
+            )}
+          </section>
+        )}
+        {f.crt === config.crt && f.crt !== 1 && config.ibsCbs.texto && <Aviso tipo="info">{config.ibsCbs.texto}</Aviso>}
 
         <section className="cartao space-y-4 p-5">
           <h2 className="font-bold">Endereço</h2>
@@ -432,9 +458,9 @@ function TributacaoProdutos({ aoMudar }: { aoMudar: () => void }) {
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h2 className="font-bold">Perfis fiscais</h2>
-            <p className="text-sm text-stone-500">Cada categoria do cardápio usa um perfil (NCM, CFOP, CSOSN). Confirme com o seu contador.</p>
+            <p className="text-sm text-stone-500">Cada categoria do cardápio usa um perfil (NCM, CEST, CFOP, CSOSN e IBS/CBS), e cada produto pode usar outro. Confirme com o seu contador.</p>
           </div>
-          <Botao tamanho="p" icone={<Plus className="h-4 w-4" />} onClick={() => setPerfil({ cfop: '5102', csosn: '102', pisCst: '49', cofinsCst: '49', origem: 0 })}>
+          <Botao tamanho="p" icone={<Plus className="h-4 w-4" />} onClick={() => setPerfil({ cfop: '5102', csosn: '102', pisCst: '49', cofinsCst: '49', origem: 0, cClassTrib: '000001' })}>
             Novo perfil
           </Botao>
         </div>
@@ -447,7 +473,7 @@ function TributacaoProdutos({ aoMudar }: { aoMudar: () => void }) {
                 </p>
                 <p className="text-xs text-stone-500">
                   NCM {p.ncm}
-                  {p.cest && ` · CEST ${p.cest}`} · CFOP {p.cfop} · CSOSN {p.csosn}
+                  {p.cest && ` · CEST ${p.cest}`} · CFOP {p.cfop} · CSOSN {p.csosn} · IBS/CBS {p.cClassTrib}
                 </p>
               </div>
               <div className="flex gap-1">
@@ -491,7 +517,7 @@ function TributacaoProdutos({ aoMudar }: { aoMudar: () => void }) {
               </Botao>
             }
           >
-            Categorias de bebida estão usando o perfil padrão (comida). Sugerimos o perfil de bebida para{' '}
+            Categorias de bebida estão usando o perfil padrão (comida). Sugerimos um perfil de bebida para{' '}
             {t.categorias
               .filter((c) => c.sugestaoId)
               .map((c) => c.nome)
@@ -530,56 +556,68 @@ function TributacaoProdutos({ aoMudar }: { aoMudar: () => void }) {
         )}
       </section>
 
-      <ProdutosFiscais t={t} aoSalvar={(n) => setT(n)} />
+      <ProdutosFiscais t={t} fazer={fazer} />
 
       {perfil && <EditorPerfil perfil={perfil} opcoes={t.opcoes} aoFechar={() => setPerfil(null)} aoSalvar={(n) => (setT(n), setPerfil(null))} />}
     </div>
   );
 }
 
-function ProdutosFiscais({ t, aoSalvar }: { t: Tributacao; aoSalvar: (t: Tributacao) => void }) {
-  const { avisar } = useAvisos();
-  const [editando, setEditando] = useState<Record<number, { ncm: string; cest: string }>>({});
+function ProdutosFiscais({ t, fazer }: { t: Tributacao; fazer: (fn: () => Promise<Tributacao>, msg?: string) => void }) {
+  const nome = (id: number | null | undefined) => t.perfis.find((p) => p.id === id)?.nome ?? '';
+  const daCategoria = (categoriaId: number) => t.categorias.find((c) => c.id === categoriaId)?.perfilId;
+  const comSugestao = t.produtos.filter((p) => p.sugestaoId);
+  const usar = (id: number, perfilId: number | null, msg?: string) => fazer(() => gestao.put<Tributacao>(`/fiscal/produtos/${id}`, { perfilId }), msg);
   return (
     <section className="cartao p-5">
-      <h2 className="font-bold">NCM próprio do produto (opcional)</h2>
-      <p className="mb-3 text-sm text-stone-500">Deixe em branco para usar o NCM do perfil da categoria.</p>
-      <div className="divide-y divide-stone-100">
-        {t.produtos.map((p) => {
-          const e = editando[p.id] ?? { ncm: p.ncm ?? '', cest: p.cest ?? '' };
-          const mudou = e.ncm !== (p.ncm ?? '') || e.cest !== (p.cest ?? '');
-          return (
-            <div key={p.id} className="grid items-center gap-2 py-2 sm:grid-cols-[1fr_130px_110px_auto]">
+      <h2 className="font-bold">Perfil de cada produto</h2>
+      <p className="mb-3 text-sm text-stone-500">
+        Normalmente o produto usa o perfil da categoria. Troque quando for diferente, como uma cerveja long neck numa categoria de cervejas em lata.
+      </p>
+      {!!comSugestao.length && (
+        <Aviso
+          tipo="info"
+          className="mb-4"
+          titulo="Sugestão pelo nome do produto"
+          acao={
+            <Botao tamanho="p" onClick={() => fazer(() => gestao.post('/fiscal/categorias/sugestoes'), 'Sugestões aplicadas.')}>
+              Aplicar sugestões
+            </Botao>
+          }
+        >
+          Pelo nome, {resumirNomes(comSugestao.map((p) => p.nome))} {comSugestao.length === 1 ? 'parece' : 'parecem'} ter outra tributação. Confirme com o seu contador.
+        </Aviso>
+      )}
+      {!t.produtos.length ? (
+        <p className="text-sm text-stone-500">Cadastre o cardápio primeiro.</p>
+      ) : (
+        <div className="divide-y divide-stone-100">
+          {t.produtos.map((p) => (
+            <div key={p.id} className="grid items-center gap-2 py-2 sm:grid-cols-[1fr_minmax(0,320px)]">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{p.nome}</p>
                 <p className="text-xs text-stone-500">{p.categoria}</p>
+                {p.sugestaoId && (
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-amber-800">
+                    <span>Sugerido: {nome(p.sugestaoId)}</span>
+                    <button type="button" className="font-semibold text-marca underline" onClick={() => usar(p.id, p.sugestaoId!, `${p.nome}: sugestão aplicada.`)}>
+                      Usar sugestão
+                    </button>
+                  </p>
+                )}
               </div>
-              <Entrada value={e.ncm} placeholder="NCM" inputMode="numeric" className="py-2" onChange={(x) => setEditando({ ...editando, [p.id]: { ...e, ncm: soDigitos(x.target.value).slice(0, 8) } })} />
-              <Entrada value={e.cest} placeholder="CEST" inputMode="numeric" className="py-2" onChange={(x) => setEditando({ ...editando, [p.id]: { ...e, cest: soDigitos(x.target.value).slice(0, 7) } })} />
-              <Botao
-                tamanho="p"
-                variante="secundario"
-                disabled={!mudou}
-                onClick={async () => {
-                  try {
-                    aoSalvar(await gestao.put<Tributacao>(`/fiscal/produtos/${p.id}`, e));
-                    setEditando((atual) => {
-                      const copia = { ...atual };
-                      delete copia[p.id];
-                      return copia;
-                    });
-                    avisar('Salvo.');
-                  } catch (err) {
-                    avisar(mensagemDe(err), 'erro');
-                  }
-                }}
-              >
-                Salvar
-              </Botao>
+              <Selecao value={p.perfilId ?? ''} onChange={(e) => usar(p.id, e.target.value ? Number(e.target.value) : null)} aria-label={`Perfil fiscal de ${p.nome}`}>
+                <option value="">Da categoria: {nome(daCategoria(p.categoriaId))}</option>
+                {t.perfis.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
+              </Selecao>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -684,6 +722,15 @@ function EditorPerfil({
             </Selecao>
           </Campo>
         </div>
+        <Campo rotulo="IBS e CBS (reforma tributária)" dica="Vale nas notas a partir de 2027.">
+          <Selecao value={p.cClassTrib ?? '000001'} onChange={(e) => mudar('cClassTrib', e.target.value)}>
+            {Object.entries(opcoes.classesIbsCbs).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Selecao>
+        </Campo>
         <Campo rotulo="Carga tributária aproximada (%)" dica="Lei da Transparência (IBPT). Opcional.">
           <Entrada value={p.cargaAprox ?? ''} onChange={(e) => mudar('cargaAprox', e.target.value)} inputMode="decimal" />
         </Campo>

@@ -308,11 +308,15 @@ export interface ConfigFiscal {
   proximoNumero: number;
   proximoNumeroHomologacao: number;
   servicoNaNota: boolean;
+  /** Alíquotas efetivas (%) do Simples para o IBS/CBS da nota (a partir de 2027), informadas pelo contador. */
+  aliquotaCbsSimples: number | string | null;
+  aliquotaIbsSimples: number | string | null;
+  ibsCbs: { envia: boolean; texto: string };
   cscId: string;
   cscConfigurado: boolean;
   certificado: { enviado: boolean; titular: string | null; cnpj: string | null; validade: string | null };
   pendencias: string[];
-  /** Categorias de bebida ainda no perfil padrão (comida): aviso para conferir a tributação. */
+  /** Categorias e produtos de bebida com sugestão de outro perfil: aviso para conferir a tributação. */
   sugestoesTributacao?: string[];
   passos: {
     dados: boolean;
@@ -335,6 +339,8 @@ export interface PerfilFiscal {
   pisCst: string;
   cofinsCst: string;
   cargaAprox: number | null;
+  /** Classificação do IBS/CBS (reforma tributária): 200047 bares e restaurantes, 000001 integral. */
+  cClassTrib: string;
   padrao: boolean;
 }
 
@@ -342,8 +348,9 @@ export interface Tributacao {
   perfis: PerfilFiscal[];
   /** sugestaoId: perfil sugerido pelo nome da categoria (bebidas), ainda não aplicado. */
   categorias: { id: number; nome: string; produtos: number; perfilId: number; sugestaoId?: number | null }[];
-  produtos: { id: number; nome: string; categoria: string; ncm: string | null; cest: string | null }[];
-  opcoes: { cfop: string[]; csosn: Record<string, string>; pisCofins: Record<string, string> };
+  /** perfilId: perfil próprio do produto (null = usa o da categoria); sugestaoId: sugerido pelo nome. */
+  produtos: { id: number; nome: string; categoria: string; categoriaId: number; perfilId: number | null; sugestaoId?: number | null }[];
+  opcoes: { cfop: string[]; csosn: Record<string, string>; pisCofins: Record<string, string>; classesIbsCbs: Record<string, string> };
 }
 
 export interface SecaoContrato {
