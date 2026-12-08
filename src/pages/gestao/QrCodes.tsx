@@ -1,13 +1,28 @@
-import { Plus, Printer, RefreshCw, Trash2 } from 'lucide-react';
+import { Plus, Printer, RefreshCw, Smartphone, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { QrCode } from '../../components/comuns';
 import { Aviso, Botao, BotaoIcone, Campo, Carregando, Entrada, Janela, Titulo, useAvisos } from '../../components/ui';
 import { gestao, mensagemDe, urlBaseSalva } from '../../lib/api';
+import type { ConfigVitrine } from '../../lib/tipos';
 import { useGestao } from './contexto';
 
 interface Mesa {
   numero: number;
   token: string;
+}
+
+/** O app só é instalável no subdomínio (é lá que tem manifest e service worker); num IP de rede local, cai no caminho /meu-cardapio. */
+function urlMeuCardapio(base: string) {
+  try {
+    const u = new URL(base);
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname)) return `${base.replace(/\/+$/, '')}/meu-cardapio`;
+    u.hostname = `meucardapio.${u.hostname}`;
+    u.pathname = '';
+    return u.toString().replace(/\/$/, '');
+  } catch {
+    return `${base.replace(/\/+$/, '')}/meu-cardapio`;
+  }
 }
 
 export default function QrCodes() {
@@ -18,6 +33,7 @@ export default function QrCodes() {
   const [ips, setIps] = useState<{ ips: string[]; porta: number } | null>(null);
   const [adicionar, setAdicionar] = useState(false);
   const [quantidade, setQuantidade] = useState('5');
+  const [vitrine, setVitrine] = useState<ConfigVitrine | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -29,6 +45,7 @@ export default function QrCodes() {
 
   useEffect(() => {
     carregar();
+    gestao.get<ConfigVitrine>('/vitrine').then(setVitrine).catch(() => {});
     if (['localhost', '127.0.0.1'].includes(window.location.hostname)) {
       gestao.get<{ ips: string[]; porta: number }>('/info').then(setIps).catch(() => {});
     }
@@ -55,8 +72,8 @@ export default function QrCodes() {
     <>
       <div className="nao-imprimir">
         <Titulo
-          titulo="QR Codes das mesas"
-          subtitulo="Imprima e cole em cada mesa. O cliente lê com a câmera do celular e o cardápio abre na hora."
+          titulo="QR Codes"
+          subtitulo="Das mesas, e do app Meu Cardápio: imprima e cole onde o cliente for ler com a câmera do celular."
           acoes={
             <>
               <Botao variante="secundario" icone={<Plus className="h-4 w-4" />} onClick={() => setAdicionar(true)}>
@@ -82,6 +99,27 @@ export default function QrCodes() {
               ))}
             </Aviso>
           )}
+        </div>
+
+        <div className="cartao mb-5 flex flex-col items-center gap-3 p-4 text-center sm:flex-row sm:text-left">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-marca-clara text-marca">
+            <Smartphone className="h-5 w-5" />
+          </span>
+          <div className="flex-1">
+            <p className="font-bold">QR Code do app Meu Cardápio</p>
+            <p className="text-sm text-stone-600">
+              Abre a lista de restaurantes parceiros (não só o seu) com um botão para instalar o app. Cole na fachada ou no balcão para quem passa na rua pedir entrega depois, de casa.
+            </p>
+            {vitrine && !vitrine.participa && (
+              <p className="mt-1 text-sm font-semibold text-amber-700">
+                Seu restaurante ainda não está na lista. <Link to="/gestao/entregas" className="underline">Ative em Entregas</Link>.
+              </p>
+            )}
+            {vitrine && vitrine.participa && !vitrine.visivel && (
+              <p className="mt-1 text-sm font-semibold text-amber-700">{vitrine.pendencias[0] || 'Seu restaurante não está aparecendo no momento.'}</p>
+            )}
+          </div>
+          <QrCode texto={urlMeuCardapio(base)} tamanho={120} className="shrink-0" />
         </div>
       </div>
 

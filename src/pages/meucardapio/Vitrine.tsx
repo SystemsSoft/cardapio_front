@@ -1,14 +1,25 @@
-import { ArrowLeft, Bike, Download, LocateFixed, MapPin, ReceiptText, Search, Share, User } from 'lucide-react';
+import { ArrowLeft, Bike, Download, LocateFixed, MapPin, ReceiptText, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Aviso, Botao, Carregando, Entrada, Vazio, cx } from '../../components/ui';
+import { Aviso, Botao, BotaoIcone, Carregando, Entrada, Vazio, cx } from '../../components/ui';
 import { api, apiCliente, mensagemDe, sessaoCliente } from '../../lib/api';
 import { reais, tempoDesde } from '../../lib/formato';
 import { km, obterPosicao, type Posicao } from '../../lib/geo';
 import { aplicarMarca } from '../../lib/marca';
 import type { Entrega, RestauranteVitrine, StatusEntrega } from '../../lib/tipos';
-import { caminhos, conviteInstalar, noSubdominio, pedidosGuardados, type PedidoGuardado } from '../../lib/vitrine';
+import {
+  appInstalado,
+  caminhos,
+  conviteInstalar,
+  dispensarInstalar,
+  ehIOS,
+  instalarDispensado,
+  noSubdominio,
+  pedidosGuardados,
+  type PedidoGuardado,
+} from '../../lib/vitrine';
 import { calcularTaxa, textoTaxa } from '../entrega/Entrega';
+import { ComoInstalarIOS } from './ComoInstalar';
 import { Nota } from './Estrelas';
 import { LinkPrivacidade } from './LinkPrivacidade';
 
@@ -82,9 +93,6 @@ export default function Vitrine() {
         <h1 className="flex-1 whitespace-nowrap text-lg font-extrabold tracking-tight">Meu Cardápio</h1>
         <Link to={caminhos.pedidos} className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-semibold shadow-cartao">
           <ReceiptText className="h-4 w-4" /> Pedidos
-        </Link>
-        <Link to={caminhos.conta} className="flex h-9 w-9 items-center justify-center rounded-xl bg-white shadow-cartao" aria-label="Minha conta">
-          <User className="h-4 w-4" />
         </Link>
       </header>
 
@@ -166,26 +174,41 @@ function Ficha({ ativa, onClick, children }: { ativa: boolean; onClick: () => vo
   );
 }
 
-/** Convite para instalar: botão no Android/computador; no iPhone, a instrução do Safari. */
+/** Convite para instalar: botão no Android/computador; no iPhone/iPad, o passo a passo do Safari. */
 function Instalar() {
   const [convite, setConvite] = useState(conviteInstalar);
+  const [passos, setPassos] = useState(false);
+  const [dispensado, setDispensado] = useState(instalarDispensado);
   useEffect(() => {
     const avisar = () => setConvite(conviteInstalar());
     window.addEventListener('meucardapio:instalavel', avisar);
     return () => window.removeEventListener('meucardapio:instalavel', avisar);
   }, []);
-  const instalado = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone;
-  const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (!noSubdominio || instalado || (!convite && !iphone)) return null;
+  if (!noSubdominio || appInstalado() || dispensado || (!convite && !ehIOS)) return null;
   return (
     <div className="cartao mb-3 flex items-center gap-3 p-3 text-sm">
-      {convite ? <Download className="h-5 w-5 shrink-0 text-marca" /> : <Share className="h-5 w-5 shrink-0 text-marca" />}
-      <p className="flex-1">{convite ? 'Instale o app e peça direto da tela do celular.' : 'Para instalar: toque em Compartilhar e em "Adicionar à Tela de Início".'}</p>
-      {convite && (
+      <Download className="h-5 w-5 shrink-0 text-marca" />
+      <p className="flex-1">Instale o app e peça direto da tela do celular.</p>
+      {convite ? (
         <Botao tamanho="p" onClick={() => convite.prompt().then(() => setConvite(null))}>
           Instalar
         </Botao>
+      ) : (
+        <Botao tamanho="p" onClick={() => setPassos(true)}>
+          Como instalar
+        </Botao>
       )}
+      <BotaoIcone
+        rotulo="Agora não"
+        className="-mr-1 h-8 w-8"
+        onClick={() => {
+          dispensarInstalar();
+          setDispensado(true);
+        }}
+      >
+        <X className="h-4 w-4" />
+      </BotaoIcone>
+      <ComoInstalarIOS aberta={passos} aoFechar={() => setPassos(false)} />
     </div>
   );
 }

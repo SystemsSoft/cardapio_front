@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { AreaTexto, Botao, useAvisos } from '../../components/ui';
 import { api, mensagemDe } from '../../lib/api';
 import type { Entrega } from '../../lib/tipos';
-import { noSubdominio } from '../../lib/vitrine';
+import { appInstalado, ehIOS, noSubdominio } from '../../lib/vitrine';
+import { ComoInstalarIOS } from './ComoInstalar';
 import { Estrelas } from './Estrelas';
 
 function bytes(b64: string) {
@@ -17,8 +18,10 @@ export function AvisarNoCelular({ rid, codigo }: { rid: string; codigo: string }
   const chaveLocal = `meucardapio:avisos:${codigo}`;
   const [ligado, setLigado] = useState(() => localStorage.getItem(chaveLocal) === '1');
   const [ligando, setLigando] = useState(false);
+  const [passos, setPassos] = useState(false);
   const suporta = noSubdominio && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const iphoneSemInstalar = noSubdominio && !suporta && /iphone|ipad|ipod/i.test(navigator.userAgent);
+  // No iPhone/iPad, notificação só existe no app instalado (iOS 16.4 ou mais novo).
+  const iphoneSemInstalar = noSubdominio && !suporta && ehIOS && !appInstalado();
   if (!suporta && !iphoneSemInstalar) return null;
 
   const ligar = async () => {
@@ -43,7 +46,7 @@ export function AvisarNoCelular({ rid, codigo }: { rid: string; codigo: string }
       {ligado ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> : <BellRing className="h-5 w-5 shrink-0 text-marca" />}
       <p className="flex-1">
         {iphoneSemInstalar
-          ? 'No iPhone, adicione o app à Tela de Início para receber avisos do pedido.'
+          ? 'No iPhone, os avisos do pedido chegam pelo app: instale o Meu Cardápio na Tela de Início.'
           : ligado
             ? 'Avisos ligados: você recebe uma notificação quando o pedido andar.'
             : 'Quer ser avisado quando o pedido andar?'}
@@ -53,6 +56,12 @@ export function AvisarNoCelular({ rid, codigo }: { rid: string; codigo: string }
           Avise-me
         </Botao>
       )}
+      {iphoneSemInstalar && (
+        <Botao tamanho="p" onClick={() => setPassos(true)}>
+          Como instalar
+        </Botao>
+      )}
+      <ComoInstalarIOS aberta={passos} aoFechar={() => setPassos(false)} />
     </section>
   );
 }

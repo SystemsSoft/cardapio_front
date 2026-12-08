@@ -338,7 +338,8 @@ export function Janela({
             </BotaoIcone>
           </div>
         )}
-        <div className="rolagem-fina flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {/* sem rodapé, o fim do conteúdo não pode ficar sob a barra de início do iPhone */}
+        <div className={cx('rolagem-fina flex-1 overflow-y-auto px-5 py-4', !rodape && 'pb-[max(1rem,env(safe-area-inset-bottom))]')}>{children}</div>
         {rodape && <div className="pb-seguro border-t border-stone-100 px-5 py-3">{rodape}</div>}
       </div>
     </div>,

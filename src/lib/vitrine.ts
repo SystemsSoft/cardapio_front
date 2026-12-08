@@ -39,13 +39,16 @@ export function lembrarPedido(p: PedidoGuardado) {
   }
 }
 
-/** Manifest e service worker só no subdomínio: é ele que o cliente instala no celular. */
+/** Manifest e service worker só no subdomínio: é ele que o cliente instala no celular.
+ *  O manifest e as tags do iPhone já vêm no index.html (script no <head>); aqui fica só a garantia. */
 export function prepararInstalacao() {
   if (!noSubdominio) return;
-  const link = document.createElement('link');
-  link.rel = 'manifest';
-  link.href = '/meucardapio.webmanifest';
-  document.head.appendChild(link);
+  if (!document.querySelector('link[rel="manifest"]')) {
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = '/meucardapio.webmanifest';
+    document.head.appendChild(link);
+  }
   document.title = 'Meu Cardápio';
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -58,3 +61,26 @@ export function prepararInstalacao() {
 export type ConviteInstalar = Event & { prompt: () => Promise<void> };
 let convite: ConviteInstalar | null = null;
 export const conviteInstalar = () => convite;
+
+const ua = navigator.userAgent;
+/** iPhone ou iPad (o iPad se apresenta como Mac, mas tem tela de toque). Lá não existe o botão "Instalar" do Android. */
+export const ehIOS = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+/** Navegador dentro de outro app (Instagram, Facebook, TikTok…): no iPhone ele não deixa adicionar à Tela de Início. */
+export const navegadorEmbutido = /FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|Snapchat|LinkedInApp/i.test(ua);
+/** Aberto pelo ícone da Tela de Início (app instalado). */
+export const appInstalado = () => window.matchMedia('(display-mode: standalone)').matches || !!(navigator as { standalone?: boolean }).standalone;
+
+const CHAVE_DISPENSADO = 'meucardapio:instalar-dispensado';
+const DIAS_DISPENSADO = 7;
+/** "Agora não" no convite de instalar: some por uma semana. */
+export function instalarDispensado() {
+  const em = Number(localStorage.getItem(CHAVE_DISPENSADO) || 0);
+  return Date.now() - em < DIAS_DISPENSADO * 864e5;
+}
+export function dispensarInstalar() {
+  try {
+    localStorage.setItem(CHAVE_DISPENSADO, String(Date.now()));
+  } catch {
+    /* sem armazenamento: o convite volta na próxima visita */
+  }
+}

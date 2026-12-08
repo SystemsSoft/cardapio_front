@@ -11,6 +11,24 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <title>Cardápio Online</title>
+    <script>
+      // Meu Cardápio (subdomínio meucardapio.): marca o site como app já no HTML, antes de tudo carregar.
+      // O iPhone/iPad lê estas tags ao "Adicionar à Tela de Início"; sem elas, o ícone abre como um site comum.
+      if (location.hostname.indexOf('meucardapio.') === 0) {
+        document.title = 'Meu Cardápio';
+        [
+          ['link', { rel: 'manifest', href: '/meucardapio.webmanifest' }],
+          ['meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }],
+          ['meta', { name: 'mobile-web-app-capable', content: 'yes' }],
+          ['meta', { name: 'apple-mobile-web-app-title', content: 'Meu Cardápio' }],
+          ['meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'default' }],
+        ].forEach(function (t) {
+          var el = document.createElement(t[0]);
+          for (var k in t[1]) el.setAttribute(k, t[1][k]);
+          document.head.appendChild(el);
+        });
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
