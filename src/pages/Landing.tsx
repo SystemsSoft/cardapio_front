@@ -28,6 +28,7 @@ import {
   QrCode,
   type LucideIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from '../components/comuns';
 import { Botao } from '../components/ui';
@@ -87,20 +88,81 @@ const MEU_CARDAPIO: Recurso[] = [
   { icone: ToggleRight, titulo: 'Liga com um toque', texto: 'Ative em Entregas e informe o tipo de cozinha e o horário.' },
 ];
 
-const TELAS = [
-  { img: 'cliente-cardapio', titulo: 'Cardápio no celular do cliente' },
-  { img: 'gestao-mesas', titulo: 'Mapa de mesas' },
-  { img: 'gestao-pedidos', titulo: 'Pedidos da cozinha' },
+// Prints inteiros, cada um na moldura certa: telas largas numa janela de navegador, telas de celular num celular.
+const TELAS_PC = [
+  { img: 'gestao-mesas', titulo: 'Mapa de mesas', texto: 'Quem chamou o garçom, quanto cada mesa consumiu e quem pediu a conta.' },
+  { img: 'gestao-pedidos', titulo: 'Pedidos da cozinha', texto: 'Os pedidos chegam na hora, com aviso sonoro, e avançam em um toque.' },
+  { img: 'gestao-fechar-mesa', titulo: 'Fechar a conta', texto: 'Conta junta ou dividida, com a taxa do garçom do seu jeito.' },
+  { img: 'gestao-estoque', titulo: 'Estoque', texto: 'Baixa a cada pedido; o item esgotado sai do cardápio sozinho.' },
+];
+
+const TELAS_CELULAR = [
+  { img: 'cliente-cardapio', titulo: 'Cardápio do cliente' },
   { img: 'garcom', titulo: 'App do garçom' },
-  { img: 'cliente-delivery', titulo: 'Cliente acompanhando o delivery' },
+  { img: 'cliente-delivery', titulo: 'Delivery' },
   { img: 'gestao-dashboard', titulo: 'Dashboard' },
-  { img: 'gestao-estoque', titulo: 'Estoque' },
   { img: 'cliente-conta', titulo: 'Conta da mesa' },
 ];
 
 const URL_MEU_CARDAPIO = 'https://meucardapio.cardapioonline.online';
 // WhatsApp comercial: (24) 99206-2668, com a mensagem já escrita para agendar a visita
 const URL_WHATSAPP = `https://wa.me/5524992062668?text=${encodeURIComponent('Olá! Vi o site do Cardápio Online e quero agendar uma visita sem compromisso.')}`;
+
+function TelasDoSistema() {
+  const [atual, setAtual] = useState(0);
+  const tela = TELAS_PC[atual];
+  return (
+    <section className="overflow-hidden bg-gradient-to-b from-white via-stone-50 to-white py-20">
+      <div className="mx-auto max-w-6xl px-5">
+        <div className="mx-auto max-w-2xl text-center">
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Feito para o celular e para o computador</h2>
+          <p className="mt-3 text-stone-600">As telas reais do sistema: a gestão no computador e, no celular, o cliente, o garçom e você.</p>
+        </div>
+
+        {/* Computador: janela de navegador com o print inteiro e abas para trocar */}
+        <div className="mt-12 flex flex-wrap justify-center gap-2">
+          {TELAS_PC.map((t, i) => (
+            <button
+              key={t.img}
+              type="button"
+              onClick={() => setAtual(i)}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${i === atual ? 'bg-stone-900 text-white shadow-cartao' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:text-stone-900'}`}
+            >
+              {t.titulo}
+            </button>
+          ))}
+        </div>
+        <p className="mt-4 text-center text-sm text-stone-500">{tela.texto}</p>
+        <div className="relative mx-auto mt-6 max-w-5xl">
+          <div className="absolute -inset-x-10 -inset-y-8 -z-0 rounded-[3rem] bg-marca/5 blur-3xl" />
+          <div className="relative overflow-hidden rounded-2xl bg-white shadow-flutuante ring-1 ring-stone-900/10">
+            <div className="flex items-center gap-2 border-b border-stone-100 bg-stone-50 px-4 py-3">
+              <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
+              <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
+              <span className="h-3 w-3 rounded-full bg-[#28c840]" />
+              <span className="mx-auto hidden rounded-md bg-white px-10 py-1 text-xs text-stone-400 ring-1 ring-stone-200 sm:block">cardapioonline.online/gestao</span>
+            </div>
+            <img key={tela.img} src={`/landing/${tela.img}.webp`} alt={tela.titulo} loading="lazy" className="block h-auto w-full animate-[aparecer_.35s_ease-out]" />
+          </div>
+        </div>
+
+        {/* Celular: cada tela inteira numa moldura de celular */}
+        <div className="sem-rolagem -mx-5 mt-20 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
+          {TELAS_CELULAR.map((t, i) => (
+            <figure key={t.img} className={`w-56 shrink-0 snap-center lg:w-auto ${i % 2 ? 'lg:translate-y-8' : ''}`}>
+              <div className="rounded-[2.2rem] bg-stone-900 p-2 shadow-flutuante ring-1 ring-stone-900/20">
+                <div className="relative overflow-hidden rounded-[1.75rem] bg-white">
+                  <img src={`/landing/${t.img}.webp`} alt={t.titulo} loading="lazy" className="block aspect-[780/1688] h-auto w-full" />
+                </div>
+              </div>
+              <figcaption className="mt-4 text-center text-sm font-semibold text-stone-700">{t.titulo}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function BotaoWhatsapp() {
   return (
@@ -250,17 +312,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-16">
-        <h2 className="text-center text-3xl font-extrabold tracking-tight">Feito para o celular e para o computador</h2>
-        <div className="sem-rolagem mt-10 flex snap-x gap-5 overflow-x-auto pb-4">
-          {TELAS.map((t) => (
-            <figure key={t.img} className="w-64 shrink-0 snap-center">
-              <img src={`/landing/${t.img}.webp`} alt={t.titulo} loading="lazy" className="aspect-[9/16] w-full rounded-2xl border border-stone-200 object-cover object-top shadow-cartao" />
-              <figcaption className="mt-2 text-center text-sm font-medium text-stone-600">{t.titulo}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
+      <TelasDoSistema />
 
       <section className="mx-auto max-w-6xl px-5 pb-16">
         <h2 className="text-center text-3xl font-extrabold tracking-tight">Comece em 3 passos</h2>
