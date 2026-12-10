@@ -99,6 +99,25 @@ const TELAS = [
 ];
 
 const URL_MEU_CARDAPIO = 'https://meucardapio.cardapioonline.online';
+// WhatsApp comercial: (24) 99206-2668, com a mensagem já escrita para agendar a visita
+const URL_WHATSAPP = `https://wa.me/5524992062668?text=${encodeURIComponent('Olá! Vi o site do Cardápio Online e quero agendar uma visita sem compromisso.')}`;
+
+function BotaoWhatsapp() {
+  return (
+    <a
+      href={URL_WHATSAPP}
+      target="_blank"
+      rel="noopener"
+      aria-label="Agendar visita sem compromisso pelo WhatsApp"
+      className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-40 flex items-center gap-2.5 rounded-full bg-[#25D366] py-3 pl-3.5 pr-5 font-bold text-white shadow-flutuante transition hover:bg-[#1ebe5b] active:scale-95"
+    >
+      <svg viewBox="0 0 32 32" className="h-7 w-7 shrink-0" fill="currentColor" aria-hidden="true">
+        <path d="M16.04 3C8.86 3 3.03 8.82 3.03 16c0 2.3.6 4.54 1.74 6.52L3 29l6.65-1.74A12.95 12.95 0 0 0 16.04 29C23.2 29 29 23.18 29 16S23.2 3 16.04 3Zm0 23.64c-1.97 0-3.9-.53-5.58-1.53l-.4-.24-3.95 1.03 1.05-3.85-.26-.4A10.6 10.6 0 0 1 5.4 16c0-5.87 4.77-10.64 10.64-10.64S26.66 10.13 26.66 16 21.9 26.64 16.04 26.64Zm5.84-7.97c-.32-.16-1.89-.93-2.18-1.04-.3-.1-.5-.16-.72.16-.21.32-.83 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.1-.21.05-.4-.03-.56-.08-.16-.72-1.73-.98-2.37-.26-.62-.52-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66 0 1.57 1.14 3.09 1.3 3.3.16.21 2.25 3.43 5.45 4.81.76.33 1.36.53 1.82.67.77.24 1.46.21 2.01.13.61-.09 1.89-.77 2.16-1.52.27-.75.27-1.39.19-1.52-.08-.13-.29-.21-.61-.37Z" />
+      </svg>
+      <span className="text-sm leading-tight sm:text-base">Agendar visita sem compromisso</span>
+    </a>
+  );
+}
 
 export default function Landing() {
   return (
@@ -277,7 +296,8 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-stone-100 py-8 text-center text-sm text-stone-500">© {new Date().getFullYear()} Cardápio Online</footer>
+      <footer className="border-t border-stone-100 pb-24 pt-8 text-center text-sm text-stone-500">© {new Date().getFullYear()} Cardápio Online</footer>
+      <BotaoWhatsapp />
     </div>
   );
 }
